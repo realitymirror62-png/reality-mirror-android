@@ -11,9 +11,20 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Extract complete project ZIP
+        run: |
+          unzip -o Reality-Mirror-Ultimate-Complete.zip -d extracted
+          PROJECT_DIR=$(find extracted -name settings.gradle -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Android project not found in ZIP"
+            exit 1
+          fi
+          cp -a "$PROJECT_DIR"/. .
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
