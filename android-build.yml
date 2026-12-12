@@ -1,4 +1,4 @@
-name: Build Reality Mirror APK
+name: Build Reality Mirror Ultimate APK
 
 on:
   workflow_dispatch:
@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   build:
@@ -22,6 +21,9 @@ jobs:
           java-version: '17'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          accept-android-sdk-licenses: true
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -31,6 +33,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: reality-mirror-debug-apk
+          name: reality-mirror-ultimate-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
