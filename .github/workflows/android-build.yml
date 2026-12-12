@@ -1,4 +1,4 @@
-name: Build Reality Mirror APK
+name: Build Reality Mirror APK and AAB
 
 on:
   workflow_dispatch:
@@ -32,12 +32,22 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Build Debug APK
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Build Release AAB
+        run: gradle --no-daemon bundleRelease
+
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: reality-mirror-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload Release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: reality-mirror-release-aab
+          path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
