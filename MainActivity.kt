@@ -16,8 +16,11 @@ import android.os.Looper
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
+import java.net.URL
+import android.graphics.BitmapFactory
 
-data class Caption(val text: String, val category: String)
+data class Caption(val text: String, val category: String, val imageUrl: String? = null)
 
 class MainActivity : Activity() {
     private lateinit var prefs: SharedPreferences
@@ -32,6 +35,19 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var adminToken: String? = null
     private var onlineLoaded = false
+    private var initialLoadPending = true
+    private var selectedImageUri: Uri? = null
+    private var selectedImageMime: String? = null
+    private var analyticsSessionId: String = UUID.randomUUID().toString()
+    private var analyticsDeviceId: String = ""
+    private val analyticsHeartbeat = object : Runnable {
+        override fun run() {
+            if (analyticsDeviceId.isNotBlank()) {
+                io.execute { try { SupabaseApi.recordAnalytics(analyticsSessionId, analyticsDeviceId) } catch (_: Exception) {} }
+            }
+            mainHandler.postDelayed(this, 120_000)
+        }
+    }
 
     private val seed = listOf(
         Caption("🌿 জীবন কখনো সহজ হয় না, তবুও থেমে থাকা যায় না।", "বাস্তবতা"),
@@ -56,9 +72,50 @@ class MainActivity : Activity() {
         favorites.addAll(prefs.getStringSet("favorites", emptySet()) ?: emptySet())
         loadCaptions()
         adminToken = prefs.getString("supabase_admin_token", null)
-        buildShell()
-        showTab("home")
+        analyticsDeviceId = prefs.getString("analytics_device_id", null) ?: UUID.randomUUID().toString().also {
+            prefs.edit().putString("analytics_device_id", it).apply()
+        }
+        io.execute {
+            try { SupabaseApi.recordAnalytics(analyticsSessionId, analyticsDeviceId) } catch (_: Exception) {}
+        }
+        mainHandler.postDelayed(analyticsHeartbeat, 120_000)
+        showNetworkLoading()
         refreshOnlineCaptions()
+    }
+
+    private fun showNetworkLoading() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(24), dp(28), dp(24))
+            setBackgroundColor(Color.rgb(248, 250, 252))
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        root.addView(logo, LinearLayout.LayoutParams(dp(150), dp(150)))
+        root.addView(TextView(this).apply {
+            text = "REALITY MIRROR\\nবাস্তবতার আয়না"
+            gravity = Gravity.CENTER
+            textSize = 19f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.rgb(25, 42, 65))
+            setPadding(0, dp(12), 0, dp(18))
+        })
+        val progress = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.rgb(30, 170, 95))
+        }
+        root.addView(progress, LinearLayout.LayoutParams(dp(48), dp(48)))
+        root.addView(TextView(this).apply {
+            text = "নেটওয়ার্ক সংযোগ করা হচ্ছে…"
+            gravity = Gravity.CENTER
+            textSize = 14f
+            setTextColor(Color.DKGRAY)
+            setPadding(0, dp(14), 0, 0)
+        })
+        setContentView(root)
     }
 
     private fun refreshOnlineCaptions() {
@@ -66,14 +123,25 @@ class MainActivity : Activity() {
             try {
                 val remote = SupabaseApi.getCaptions()
                 mainHandler.post {
-                    captions.clear(); captions.addAll(remote)
+                    captions.addAll(remote.filterNot { online -> captions.any { it.text == online.text } })
                     onlineLoaded = true
-                    if (currentTab == "home" || currentTab == "captions" || currentTab == "favorites") showTab(currentTab)
+                    if (initialLoadPending) {
+                        initialLoadPending = false
+                        buildShell()
+                        showTab("home")
+                    } else if (currentTab == "home" || currentTab == "captions" || currentTab == "favorites") {
+                        showTab(currentTab)
+                    }
                     Toast.makeText(this, "অনলাইন ক্যাপশন আপডেট হয়েছে", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 mainHandler.post {
-                    Toast.makeText(this, "অনলাইন সংযোগ হয়নি; স্থানীয় ক্যাপশন দেখানো হচ্ছে", Toast.LENGTH_LONG).show()
+                    if (initialLoadPending) {
+                        initialLoadPending = false
+                        buildShell()
+                        showTab("home")
+                    }
+                    Toast.makeText(this, "অনলাইন সংযোগ হয়নি; স্থানীয় ক্যাপশন দেখানো হচ্ছে। নেটওয়ার্ক ফিরে এলে রিফ্রেশ করুন।", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -87,7 +155,7 @@ class MainActivity : Activity() {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                captions.add(Caption(o.optString("text"), o.optString("category", "নিজস্ব")))
+                captions.add(Caption(o.optString("text"), o.optString("category", "নিজস্ব"), o.optString("imageUrl").takeIf { it.isNotBlank() && it != "null" }))
             }
         } catch (_: Exception) {}
     }
@@ -95,7 +163,7 @@ class MainActivity : Activity() {
     private fun saveCaptions() {
         val arr = JSONArray()
         captions.drop(seed.size).forEach { c ->
-            arr.put(JSONObject().put("text", c.text).put("category", c.category))
+            arr.put(JSONObject().put("text", c.text).put("category", c.category).put("imageUrl", c.imageUrl ?: ""))
         }
         prefs.edit().putString("custom_captions", arr.toString()).apply()
     }
@@ -118,9 +186,16 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(12), dp(14), dp(12)); setBackgroundColor(Color.rgb(16, 24, 39))
         }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Reality Mirror logo"
+        }
+        top.addView(logo, LinearLayout.LayoutParams(dp(48), dp(48)))
         val brand = TextView(this).apply {
-            text = "🪞 REALITY MIRROR\n${s("বাস্তবতার আয়না", "THE MIRROR OF REALITY")}"
-            setTextColor(Color.WHITE); textSize = 17f; setTypeface(null, Typeface.BOLD)
+            text = "REALITY MIRROR\\n${s("বাস্তবতার আয়না", "THE MIRROR OF REALITY")}"
+            setTextColor(Color.WHITE); textSize = 16f; setTypeface(null, Typeface.BOLD)
+            setPadding(dp(10), 0, 0, 0)
         }
         top.addView(brand, LinearLayout.LayoutParams(0, dp(54), 1f))
         val lang = Button(this).apply {
@@ -191,6 +266,9 @@ class MainActivity : Activity() {
         statCard(stats, "🗂️", captions.map { it.category }.distinct().size.toString(), s("ক্যাটাগরি", "Categories"))
         statCard(stats, "❤️", favorites.size.toString(), s("পছন্দ", "Favorites"))
         content.addView(stats)
+        if (!onlineLoaded) {
+            actionCard("📡", "অনলাইন সংযোগ নেই — আবার চেষ্টা করুন") { refreshOnlineCaptions() }
+        }
         section("🚀 " + s("দ্রুত প্রবেশ", "Quick access"))
         actionCard("✍️", s("সব ক্যাপশন দেখুন", "Explore captions")) { showTab("captions") }
         actionCard("❤️", s("আমার পছন্দের ক্যাপশন", "My favorites")) { showTab("favorites") }
@@ -198,7 +276,29 @@ class MainActivity : Activity() {
         section("🌟 " + s("আজকের নির্বাচিত ক্যাপশন", "Featured captions"))
         captions.take(3).forEach { captionCard(it) }
         section("💬 " + s("আমাদের সঙ্গে যোগাযোগ", "Contact us"))
-        actionCard("🟢", s("WhatsApp-এ যোগাযোগ করুন", "Contact us on WhatsApp")) { openWhatsApp() }
+        whatsAppCard(s("WhatsApp-এ যোগাযোগ করুন", "Contact us on WhatsApp"))
+    }
+
+    private fun whatsAppCard(label: String) {
+        val c = card()
+        c.orientation = LinearLayout.HORIZONTAL
+        c.gravity = Gravity.CENTER_VERTICAL
+        val icon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_whatsapp)
+            contentDescription = "WhatsApp"
+        }
+        c.addView(icon, LinearLayout.LayoutParams(dp(34), dp(34)))
+        c.addView(TextView(this).apply {
+            text = label
+            textSize = 15f
+            setTextColor(ink())
+            setPadding(dp(14), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(TextView(this).apply { text = "›"; textSize = 25f; setTextColor(gold) })
+        c.setOnClickListener { openWhatsApp() }
+        val lp = LinearLayout.LayoutParams(-1, dp(62))
+        lp.bottomMargin = dp(9)
+        content.addView(c, lp)
     }
 
     private fun statCard(parent: LinearLayout, emoji: String, value: String, label: String) {
@@ -269,6 +369,20 @@ class MainActivity : Activity() {
         box.addView(TextView(this).apply {
             text = "🏷️ ${c.category}"; textSize = 11f; setTextColor(gold)
         })
+        if (!c.imageUrl.isNullOrBlank()) {
+            val photo = ImageView(this).apply {
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(if (dark) Color.DKGRAY else Color.LTGRAY)
+            }
+            box.addView(photo, LinearLayout.LayoutParams(-1, dp(190)))
+            io.execute {
+                try {
+                    val bitmap = URL(c.imageUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                    if (bitmap != null) mainHandler.post { photo.setImageBitmap(bitmap) }
+                } catch (_: Exception) {}
+            }
+        }
         box.addView(TextView(this).apply {
             text = c.text; textSize = 16f; setTextColor(ink())
             setPadding(0, dp(9), 0, dp(12))
@@ -352,24 +466,86 @@ class MainActivity : Activity() {
         }
 
         content.addView(TextView(this).apply { text = "✅ Supabase admin session active"; setTextColor(gold); textSize = 13f })
-        val category = EditText(this).apply { hint = s("ক্যাটাগরির নাম (যেমন: বাস্তবতা)", "Category name (e.g. Reality)"); setTextColor(ink()) }
-        val body = EditText(this).apply { hint = s("ইমোজিসহ নতুন ক্যাপশন লিখুন", "Write a caption with emojis"); minLines = 3; setTextColor(ink()) }
+        section("📊 লাইভ অ্যাপ অ্যানালিটিক্স")
+        val analyticsText = TextView(this).apply {
+            text = "সক্রিয় ব্যবহারকারী: লোড হচ্ছে…\\nআজকের ভিজিট: লোড হচ্ছে…"
+            textSize = 15f; setTextColor(ink()); setPadding(0, dp(8), 0, dp(8))
+        }
+        content.addView(analyticsText)
+        io.execute {
+            try {
+                val a = SupabaseApi.getAnalytics(token)
+                mainHandler.post {
+                    analyticsText.text = "🟢 সক্রিয় ব্যবহারকারী (শেষ ৫ মিনিট): ${a.optInt("active_users")}\\n📅 আজকের মোট ভিজিট: ${a.optInt("today_visits")}"
+                }
+            } catch (e: Exception) {
+                mainHandler.post { analyticsText.text = "অ্যানালিটিক্স লোড হয়নি: ${e.message}" }
+            }
+        }
+
+        section("🗂️ নতুন ক্যাটাগরি তৈরি")
+        val newCategory = EditText(this).apply { hint = "নতুন ক্যাটাগরির নাম"; setTextColor(ink()) }
+        content.addView(newCategory)
+        content.addView(Button(this).apply {
+            text = "➕ ক্যাটাগরি যোগ করুন"; isAllCaps = false
+            setOnClickListener {
+                val name = newCategory.text.toString().trim()
+                if (name.isBlank()) { Toast.makeText(this@MainActivity, "ক্যাটাগরির নাম লিখুন", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                isEnabled = false
+                io.execute {
+                    try {
+                        SupabaseApi.addCategory(token, name)
+                        mainHandler.post { isEnabled = true; newCategory.setText(""); Toast.makeText(this, "নতুন ক্যাটাগরি যোগ হয়েছে", Toast.LENGTH_SHORT).show() }
+                    } catch (e: Exception) {
+                        mainHandler.post { isEnabled = true; Toast.makeText(this, "ক্যাটাগরি যোগ হয়নি: ${e.message}", Toast.LENGTH_LONG).show() }
+                    }
+                }
+            }
+        })
+
+        section("✍️ নতুন ক্যাপশন প্রকাশ")
+        val category = EditText(this).apply { hint = "ক্যাটাগরির নাম (আগের বা নতুন)"; setTextColor(ink()) }
+        val body = EditText(this).apply { hint = "ইমোজিসহ নতুন ক্যাপশন লিখুন"; minLines = 3; setTextColor(ink()) }
         content.addView(category); content.addView(body)
+        content.addView(Button(this).apply {
+            text = if (selectedImageUri == null) "🖼️ ছবি নির্বাচন করুন" else "✅ ছবি নির্বাচিত — পরিবর্তন করতে চাপুন"
+            isAllCaps = false
+            setOnClickListener { chooseCaptionImage() }
+        })
         content.addView(Button(this).apply {
             text = "☁️ " + s("অনলাইনে ক্যাপশন যোগ করুন", "Publish caption online"); isAllCaps = false
             setOnClickListener {
-                val catName = category.text.toString().trim(); val captionText = body.text.toString().trim()
+                val catName = category.text.toString().trim()
+                val captionText = body.text.toString().trim()
                 if (catName.isBlank() || captionText.isBlank()) { Toast.makeText(this@MainActivity, "ক্যাটাগরি ও ক্যাপশন লিখুন", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
                 isEnabled = false
                 io.execute {
                     try {
                         val cats = SupabaseApi.getCategories(token)
                         var catId: String? = null
-                        for (i in 0 until cats.length()) { val c = cats.getJSONObject(i); if (c.optString("name").equals(catName, true)) { catId = c.optString("id"); break } }
-                        if (catId == null) throw IllegalArgumentException("এই ক্যাটাগরি Supabase-এ নেই; আগে তৈরি করতে হবে")
-                        SupabaseApi.addCaption(token, catId, captionText)
-                        mainHandler.post { isEnabled = true; body.setText(""); category.setText(""); Toast.makeText(this, "ক্যাপশন অনলাইনে প্রকাশ হয়েছে", Toast.LENGTH_SHORT).show(); refreshOnlineCaptions(); showTab("admin") }
-                    } catch (e: Exception) { mainHandler.post { isEnabled = true; Toast.makeText(this, "যোগ হয়নি: ${e.message}", Toast.LENGTH_LONG).show() } }
+                        for (i in 0 until cats.length()) {
+                            val c = cats.getJSONObject(i)
+                            if (c.optString("name").equals(catName, true)) { catId = c.optString("id"); break }
+                        }
+                        if (catId == null) throw IllegalArgumentException("ক্যাটাগরিটি আগে তৈরি করুন")
+                        var imageUrl: String? = null
+                        val uri = selectedImageUri
+                        if (uri != null) {
+                            val mime = selectedImageMime ?: "image/jpeg"
+                            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                ?: throw IllegalStateException("ছবি পড়া যায়নি")
+                            imageUrl = SupabaseApi.uploadImage(token, bytes, mime)
+                        }
+                        SupabaseApi.addCaption(token, catId, captionText, imageUrl)
+                        mainHandler.post {
+                            isEnabled = true; body.setText(""); category.setText("")
+                            selectedImageUri = null; selectedImageMime = null
+                            Toast.makeText(this, "ক্যাপশন অনলাইনে প্রকাশ হয়েছে", Toast.LENGTH_SHORT).show()
+                            refreshOnlineCaptions(); showTab("admin")
+                        }
+                    } catch (e: Exception) {
+                        mainHandler.post { isEnabled = true; Toast.makeText(this, "প্রকাশ হয়নি: ${e.message}", Toast.LENGTH_LONG).show() }
+                    }
                 }
             }
         })
@@ -379,6 +555,25 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("Legacy picker callback for minSdk 23 compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 7201 && resultCode == RESULT_OK) {
+            selectedImageUri = data?.data
+            selectedImageMime = selectedImageUri?.let { contentResolver.getType(it) }
+            Toast.makeText(this, if (selectedImageUri != null) "ছবি নির্বাচন হয়েছে" else "ছবি নির্বাচন হয়নি", Toast.LENGTH_SHORT).show()
+            showTab("admin")
+        }
+    }
+
+    private fun chooseCaptionImage() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        startActivityForResult(intent, 7201)
+    }
+
     private fun openWhatsApp() = openUrl("https://wa.me/8801885870363")
     private fun openUrl(url: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -386,6 +581,12 @@ class MainActivity : Activity() {
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(analyticsHeartbeat)
+        io.shutdown()
+        super.onDestroy()
+    }
 
     override fun onBackPressed() {
         if (currentTab != "home") showTab("home") else super.onBackPressed()
