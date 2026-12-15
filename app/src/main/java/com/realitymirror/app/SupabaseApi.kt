@@ -58,14 +58,23 @@ object SupabaseApi {
         return out
     }
 
-    fun login(email: String, password: String): String {
-        val body = JSONObject().put("email", email).put("password", password)
-        val result = JSONObject(request("/auth/v1/token?grant_type=password", "POST", body))
-        val access = result.optString("access_token")
+    private fun verifyAdminSession(session: JSONObject): JSONObject {
+        val access = session.optString("access_token")
         if (access.isBlank()) throw IllegalStateException("লগইন টোকেন পাওয়া যায়নি")
         val allowed = request("/rest/v1/rpc/is_reality_mirror_admin", "POST", JSONObject(), access).trim()
         if (allowed != "true") throw IllegalStateException("এই অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই")
-        return access
+        return session
+    }
+
+    fun login(email: String, password: String): JSONObject {
+        val body = JSONObject().put("email", email).put("password", password)
+        return verifyAdminSession(JSONObject(request("/auth/v1/token?grant_type=password", "POST", body)))
+    }
+
+    fun refreshAdminSession(refreshToken: String): JSONObject {
+        if (refreshToken.isBlank()) throw IllegalArgumentException("রিফ্রেশ টোকেন পাওয়া যায়নি")
+        val body = JSONObject().put("refresh_token", refreshToken)
+        return verifyAdminSession(JSONObject(request("/auth/v1/token?grant_type=refresh_token", "POST", body)))
     }
 
     fun getCategories(token: String): JSONArray = JSONArray(
