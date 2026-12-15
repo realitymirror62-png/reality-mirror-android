@@ -202,11 +202,17 @@ class MainActivity : Activity() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg()) }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(12), dp(14), dp(12)); setBackgroundColor(Color.rgb(16, 24, 39))
+            setPadding(dp(18), dp(12), dp(14), dp(12))
+            setBackgroundColor(if (dark) Color.BLACK else Color.WHITE)
         }
+        top.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(TextView(this).apply {
-            text = "🪞 REALITY MIRROR\n${s("বাস্তবতার আয়না", "THE MIRROR OF REALITY")}"
-            setTextColor(Color.WHITE); textSize = 17f; setTypeface(null, Typeface.BOLD)
+            text = "REALITY MIRROR\n${s("বাস্তবতার আয়না", "THE MIRROR OF REALITY")}"
+            setTextColor(ink()); textSize = 16f; setTypeface(null, Typeface.BOLD)
+            setPadding(dp(10), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, dp(54), 1f))
         top.addView(Button(this).apply {
             text = if (english) "বাংলা" else "EN"; setTextColor(Color.WHITE)
