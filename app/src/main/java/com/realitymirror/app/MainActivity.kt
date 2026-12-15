@@ -5,6 +5,10 @@ import android.os.Bundle
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.ConnectivityManager
@@ -16,6 +20,9 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.animation.ObjectAnimator
 import android.widget.*
 import android.os.Handler
 import android.os.Looper
@@ -46,6 +53,19 @@ class MainActivity : Activity() {
     private var selectedImageName = ""
     private var loading = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var whatsappButton: View? = null
+    private val whatsappPulse = object : Runnable {
+        override fun run() {
+            val target = whatsappButton
+            if (target != null && target.isAttachedToWindow) {
+                ObjectAnimator.ofFloat(target, View.TRANSLATION_X, 0f, dp(3).toFloat(), -dp(3).toFloat(), 0f).apply {
+                    duration = 420
+                    start()
+                }
+            }
+            mainHandler.postDelayed(this, 4500L)
+        }
+    }
     private val sessionId = UUID.randomUUID().toString()
     private lateinit var deviceId: String
     private val heartbeat = object : Runnable {
@@ -111,18 +131,50 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
     }
 
+    private inner class AnimatedGreenRing(context: Context) : View(context) {
+        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(37, 211, 102)
+            style = Paint.Style.STROKE
+            strokeWidth = dp(3).toFloat()
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(45, 37, 211, 102)
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+        }
+        private var angle = 0f
+        private val bounds = RectF()
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val inset = dp(5).toFloat()
+            bounds.set(inset, inset, width - inset, height - inset)
+            canvas.drawArc(bounds, 0f, 360f, false, trackPaint)
+            canvas.drawArc(bounds, angle, 285f, false, ringPaint)
+            angle = (angle + 5f) % 360f
+            if (isShown) postInvalidateDelayed(16L)
+        }
+    }
+
+    private fun ringedIcon(size: Int, icon: View): FrameLayout {
+        return FrameLayout(this).apply {
+            addView(AnimatedGreenRing(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
+            addView(icon, FrameLayout.LayoutParams(dp(size - 22), dp(size - 22), Gravity.CENTER))
+        }
+    }
+
     private fun showLoading() {
         content.removeAllViews()
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(20), dp(80), dp(20), dp(80))
+            setPadding(dp(20), dp(48), dp(20), dp(48))
         }
-        wrap.addView(TextView(this).apply {
-            text = "🪞"
-            textSize = 58f
-            gravity = Gravity.CENTER
-        })
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.reality_mirror_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        wrap.addView(ringedIcon(dp(112), logo), LinearLayout.LayoutParams(dp(112), dp(112)))
         wrap.addView(TextView(this).apply {
             text = "REALITY MIRROR\nবাস্তবতার আয়না"
             gravity = Gravity.CENTER
@@ -151,7 +203,7 @@ class MainActivity : Activity() {
         if (loading) return
         loading = true
         if (!::content.isInitialized) return
-        if (captions.isEmpty()) showLoading()
+        showLoading()
         io.execute {
             try {
                 val remote = SupabaseApi.getCaptions()
@@ -191,8 +243,8 @@ class MainActivity : Activity() {
             .putStringSet("favorites", favorites.toSet()).apply()
     }
 
-    private fun bg() = if (dark) Color.BLACK else Color.rgb(246, 247, 250)
-    private fun surface() = if (dark) Color.rgb(18, 18, 18) else Color.WHITE
+    private fun bg() = Color.WHITE
+    private fun surface() = Color.WHITE
     private fun ink() = if (dark) Color.WHITE else Color.rgb(30, 38, 52)
     private fun muted() = if (dark) Color.rgb(190, 198, 210) else Color.rgb(105, 115, 130)
     private val gold = Color.rgb(201, 154, 59)
@@ -234,7 +286,29 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, dp(58), 1f))
         }
         root.addView(top); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); root.addView(nav)
-        setContentView(root)
+        val screen = FrameLayout(this)
+        screen.addView(root, FrameLayout.LayoutParams(-1, -1))
+        val whatsappIcon = TextView(this).apply {
+            text = "☎"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.rgb(37, 211, 102))
+            }
+        }
+        val whatsapp = ringedIcon(dp(68), whatsappIcon).apply {
+            contentDescription = "WhatsApp support"
+            setOnClickListener { openWhatsApp() }
+        }
+        whatsappButton = whatsapp
+        screen.addView(whatsapp, FrameLayout.LayoutParams(dp(68), dp(68), Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(16), dp(74))
+        })
+        setContentView(screen)
+        mainHandler.removeCallbacks(whatsappPulse)
+        mainHandler.postDelayed(whatsappPulse, 4500L)
     }
 
     private fun showTab(tab: String) {
@@ -679,6 +753,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(heartbeat)
+        mainHandler.removeCallbacks(whatsappPulse)
+        whatsappButton = null
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && networkCallback != null) {
                 (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(networkCallback!!)
