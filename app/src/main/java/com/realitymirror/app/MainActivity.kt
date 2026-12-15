@@ -379,7 +379,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        item.addView(iconView, LinearLayout.LayoutParams(dp(44), dp(64)))
+        item.addView(iconView, LinearLayout.LayoutParams(dp(56), dp(42)))
         item.addView(TextView(this).apply {
             text = label
             textSize = 9f
