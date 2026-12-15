@@ -355,18 +355,31 @@ class MainActivity : Activity() {
             setPadding(dp(2), 0, dp(2), 0)
             setOnClickListener { action() }
         }
-        val circle = TextView(this).apply {
-            text = symbol
-            textSize = 21f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                setColor(color)
-                cornerRadius = dp(12).toFloat()
+        val iconView: View = if (label == "TikTok") {
+            ImageView(this).apply {
+                setImageResource(R.drawable.ic_tiktok_logo)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    setColor(Color.rgb(10, 10, 10))
+                    cornerRadius = dp(10).toFloat()
+                }
+            }
+        } else {
+            TextView(this).apply {
+                text = symbol
+                textSize = 21f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    setColor(color)
+                    cornerRadius = dp(10).toFloat()
+                }
             }
         }
-        item.addView(circle, LinearLayout.LayoutParams(dp(42), dp(42)))
+        item.addView(iconView, LinearLayout.LayoutParams(dp(40), dp(48)))
         item.addView(TextView(this).apply {
             text = label
             textSize = 9f
