@@ -158,7 +158,7 @@ class MainActivity : Activity() {
     private fun ringedIcon(size: Int, icon: View): FrameLayout {
         return FrameLayout(this).apply {
             addView(AnimatedGreenRing(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
-            addView(icon, FrameLayout.LayoutParams(dp(size - 22), dp(size - 22), Gravity.CENTER))
+            addView(icon, FrameLayout.LayoutParams(size - dp(22), size - dp(22), Gravity.CENTER))
         }
     }
 
