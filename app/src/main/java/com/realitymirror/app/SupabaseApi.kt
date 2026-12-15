@@ -9,7 +9,7 @@ import java.util.UUID
 
 object SupabaseApi {
     const val BASE_URL = "https://olhbfmomvnqgvybdymek.supabase.co"
-    const val PUBLISHABLE_KEY = "sb_publishable_hRaKu36wuiMSOZtVC3VTk_Q_LojRhm8h"
+    const val PUBLISHABLE_KEY = "sb_publishable_hRaKu36wuiMSOZtVC3VTkQ_LojRhm8h"
     private const val BUCKET = "reality-mirror-images"
 
     private fun request(
