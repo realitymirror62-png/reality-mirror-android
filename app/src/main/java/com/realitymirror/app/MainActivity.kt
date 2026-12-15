@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var adminToken: String? = null
+    private var adminRefreshToken: String? = null
+    private var adminRefreshChecked = false
     private var selectedImageBytes: ByteArray? = null
     private var selectedImageMime = "image/jpeg"
     private var selectedImageName = ""
@@ -78,6 +80,7 @@ class MainActivity : Activity() {
         dark = prefs.getBoolean("dark", false)
         favorites.addAll(prefs.getStringSet("favorites", emptySet()) ?: emptySet())
         adminToken = prefs.getString("supabase_admin_token", null)
+        adminRefreshToken = prefs.getString("supabase_admin_refresh_token", null)
         deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown-device"
         loadCaptions()
         buildShell()
@@ -394,9 +397,20 @@ class MainActivity : Activity() {
                     isEnabled = false
                     io.execute {
                         try {
-                            val newToken = SupabaseApi.login(em, pw)
-                            prefs.edit().putString("supabase_admin_token", newToken).apply()
-                            mainHandler.post { adminToken = newToken; Toast.makeText(this@MainActivity, "অ্যাডমিন লগইন সফল হয়েছে", Toast.LENGTH_SHORT).show(); showTab("admin") }
+                            val session = SupabaseApi.login(em, pw)
+                            val newToken = session.getString("access_token")
+                            val newRefreshToken = session.optString("refresh_token")
+                            prefs.edit()
+                                .putString("supabase_admin_token", newToken)
+                                .putString("supabase_admin_refresh_token", newRefreshToken)
+                                .apply()
+                            mainHandler.post {
+                                adminToken = newToken
+                                adminRefreshToken = newRefreshToken
+                                adminRefreshChecked = true
+                                Toast.makeText(this@MainActivity, "অ্যাডমিন লগইন সফল হয়েছে", Toast.LENGTH_SHORT).show()
+                                showTab("admin")
+                            }
                         } catch (e: Exception) {
                             mainHandler.post { isEnabled = true; Toast.makeText(this@MainActivity, "লগইন ব্যর্থ: ${e.message}", Toast.LENGTH_LONG).show() }
                         }
@@ -404,6 +418,27 @@ class MainActivity : Activity() {
                 }
             })
             return
+        }
+        if (!adminRefreshChecked && !adminRefreshToken.isNullOrBlank()) {
+            adminRefreshChecked = true
+            val savedRefreshToken = adminRefreshToken!!
+            io.execute {
+                try {
+                    val session = SupabaseApi.refreshAdminSession(savedRefreshToken)
+                    val newAccess = session.getString("access_token")
+                    val newRefresh = session.optString("refresh_token", savedRefreshToken)
+                    prefs.edit()
+                        .putString("supabase_admin_token", newAccess)
+                        .putString("supabase_admin_refresh_token", newRefresh)
+                        .apply()
+                    mainHandler.post {
+                        adminToken = newAccess
+                        adminRefreshToken = newRefresh
+                    }
+                } catch (_: Exception) {
+                    // Keep the current access token; a temporary network issue must not sign the admin out.
+                }
+            }
         }
         content.addView(TextView(this).apply { text = "✓ Supabase admin session active"; setTextColor(gold); textSize = 13f })
         val category = EditText(this).apply { hint = s("ক্যাটাগরি নির্বাচন বা নাম লিখুন", "Category name"); setTextColor(ink()) }
@@ -462,7 +497,11 @@ class MainActivity : Activity() {
         actionCard("📊", s("লাইভ অ্যাপ অ্যানালিটিক্স", "Live app analytics")) { loadAnalytics(token) }
         actionCard("🔄", s("অনলাইন ক্যাপশন রিফ্রেশ করুন", "Refresh online captions")) { refreshOnlineCaptions() }
         actionCard("🚪", s("অ্যাডমিন লগআউট", "Admin sign out")) {
-            adminToken = null; prefs.edit().remove("supabase_admin_token").apply(); showTab("admin")
+            adminToken = null
+            adminRefreshToken = null
+            adminRefreshChecked = false
+            prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").apply()
+            showTab("admin")
         }
     }
 
