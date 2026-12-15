@@ -272,27 +272,6 @@ class MainActivity : Activity() {
                 setStroke(dp(1), if (dark) Color.rgb(48, 48, 48) else Color.rgb(232, 237, 245))
             }
         }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        brand.addView(logo, LinearLayout.LayoutParams(dp(54), dp(54)))
-        val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
-        brandText.addView(TextView(this).apply {
-            text = "REALITY MIRROR"
-            textSize = 18f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(ink())
-        })
-        brandText.addView(TextView(this).apply {
-            text = "বাস্তবতার আয়না"
-            textSize = 13f
-            setTextColor(muted())
-        })
-        brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
-        panel.addView(brand)
-
         panel.addView(TextView(this).apply {
             text = s("স্বাগতম! 👋", "Welcome! 👋")
             textSize = 23f
@@ -382,8 +361,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 setColor(color)
+                cornerRadius = dp(12).toFloat()
             }
         }
         item.addView(circle, LinearLayout.LayoutParams(dp(42), dp(42)))
