@@ -20,7 +20,6 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.Gravity
 import android.widget.FrameLayout
 import android.animation.ObjectAnimator
 import android.widget.*
@@ -243,8 +242,8 @@ class MainActivity : Activity() {
             .putStringSet("favorites", favorites.toSet()).apply()
     }
 
-    private fun bg() = Color.WHITE
-    private fun surface() = Color.WHITE
+    private fun bg() = if (dark) Color.BLACK else Color.WHITE
+    private fun surface() = if (dark) Color.BLACK else Color.WHITE
     private fun ink() = if (dark) Color.WHITE else Color.rgb(30, 38, 52)
     private fun muted() = if (dark) Color.rgb(190, 198, 210) else Color.rgb(105, 115, 130)
     private val gold = Color.rgb(201, 154, 59)
