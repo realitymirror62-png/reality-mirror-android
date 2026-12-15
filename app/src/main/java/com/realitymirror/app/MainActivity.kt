@@ -206,7 +206,7 @@ class MainActivity : Activity() {
             setBackgroundColor(if (dark) Color.BLACK else Color.WHITE)
         }
         top.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher)
+            setImageResource(R.drawable.reality_mirror_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(TextView(this).apply {
@@ -379,7 +379,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        item.addView(iconView, LinearLayout.LayoutParams(dp(40), dp(48)))
+        item.addView(iconView, LinearLayout.LayoutParams(dp(44), dp(64)))
         item.addView(TextView(this).apply {
             text = label
             textSize = 9f
