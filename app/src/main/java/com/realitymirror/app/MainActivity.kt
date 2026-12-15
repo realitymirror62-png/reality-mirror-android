@@ -273,7 +273,7 @@ class MainActivity : Activity() {
             }
         }
         panel.addView(TextView(this).apply {
-            text = s("স্বাগতম! 👋", "Welcome! 👋")
+            text = s("আমাদের Reality Mirror | বাস্তবতার আয়নায় আপনাকে স্বাগতম", "Welcome to our Reality Mirror | The Mirror of Reality")
             textSize = 23f
             setTypeface(null, Typeface.BOLD)
             setTextColor(ink())
