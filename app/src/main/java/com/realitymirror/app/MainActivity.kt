@@ -174,7 +174,7 @@ class MainActivity : Activity() {
             )
         }
         val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_whatsapp_logo)
+            setImageResource(R.drawable.reality_mirror_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         wrap.addView(ringedIcon(dp(124), logo), LinearLayout.LayoutParams(dp(124), dp(124)))
@@ -291,15 +291,10 @@ class MainActivity : Activity() {
         root.addView(top); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); root.addView(nav)
         val screen = FrameLayout(this)
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
-        val whatsappIcon = TextView(this).apply {
-            text = "☎"
-            textSize = 30f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(Color.rgb(37, 211, 102))
-            }
+        val whatsappIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_whatsapp_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "WhatsApp"
         }
         val whatsapp = ringedIcon(dp(68), whatsappIcon).apply {
             contentDescription = "WhatsApp support"
