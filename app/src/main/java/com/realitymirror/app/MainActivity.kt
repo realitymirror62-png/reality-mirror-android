@@ -168,12 +168,16 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(48), dp(20), dp(48))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.WHITE, Color.rgb(232, 255, 241), Color.WHITE)
+            )
         }
         val logo = ImageView(this).apply {
-            setImageResource(R.drawable.reality_mirror_logo)
+            setImageResource(R.drawable.ic_whatsapp_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        wrap.addView(ringedIcon(dp(112), logo), LinearLayout.LayoutParams(dp(112), dp(112)))
+        wrap.addView(ringedIcon(dp(124), logo), LinearLayout.LayoutParams(dp(124), dp(124)))
         wrap.addView(TextView(this).apply {
             text = "REALITY MIRROR\nবাস্তবতার আয়না"
             gravity = Gravity.CENTER
@@ -195,7 +199,7 @@ class MainActivity : Activity() {
             isAllCaps = false
             setOnClickListener { refreshOnlineCaptions() }
         })
-        content.addView(wrap, LinearLayout.LayoutParams(-1, -2))
+        content.addView(wrap, LinearLayout.LayoutParams(-1, -1))
     }
 
     private fun refreshOnlineCaptions() {
