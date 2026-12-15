@@ -191,8 +191,8 @@ class MainActivity : Activity() {
             .putStringSet("favorites", favorites.toSet()).apply()
     }
 
-    private fun bg() = if (dark) Color.rgb(16, 24, 39) else Color.rgb(246, 247, 250)
-    private fun surface() = if (dark) Color.rgb(29, 39, 56) else Color.WHITE
+    private fun bg() = if (dark) Color.BLACK else Color.rgb(246, 247, 250)
+    private fun surface() = if (dark) Color.rgb(18, 18, 18) else Color.WHITE
     private fun ink() = if (dark) Color.WHITE else Color.rgb(30, 38, 52)
     private fun muted() = if (dark) Color.rgb(190, 198, 210) else Color.rgb(105, 115, 130)
     private val gold = Color.rgb(201, 154, 59)
@@ -256,25 +256,139 @@ class MainActivity : Activity() {
     }
 
     private fun dashboard() {
-        title(s("স্বাগতম! 👋", "Welcome back 👋"))
-        content.addView(TextView(this).apply {
-            text = s("বাস্তবতার আয়নায় জীবনকে নতুনভাবে দেখুন।", "See reality through a new perspective.")
-            textSize = 14f; setTextColor(muted()); setPadding(0, 0, 0, dp(16))
+        // Reality Mirror branded dashboard inspired by the supplied reference.
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(20), dp(18), dp(18))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(surface())
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), if (dark) Color.rgb(48, 48, 48) else Color.rgb(232, 237, 245))
+            }
+        }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        brand.addView(logo, LinearLayout.LayoutParams(dp(54), dp(54)))
+        val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
+        brandText.addView(TextView(this).apply {
+            text = "REALITY MIRROR"
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(ink())
         })
+        brandText.addView(TextView(this).apply {
+            text = "বাস্তবতার আয়না"
+            textSize = 13f
+            setTextColor(muted())
+        })
+        brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
+        panel.addView(brand)
+
+        panel.addView(TextView(this).apply {
+            text = s("স্বাগতম! 👋", "Welcome! 👋")
+            textSize = 23f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(ink())
+            setPadding(0, dp(22), 0, dp(5))
+        })
+        panel.addView(TextView(this).apply {
+            text = s("জীবন, অনুভূতি ও নীরব সত্যের শব্দচিত্র।", "A mirror of life, feelings and untold truths.")
+            textSize = 14f
+            setTextColor(muted())
+            setPadding(0, 0, 0, dp(18))
+        })
+
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        statCard(stats, "📝", captions.size.toString(), s("ক্যাপশন", "Captions"))
-        statCard(stats, "📚", captions.map { it.category }.distinct().size.toString(), s("ক্যাটাগরি", "Categories"))
-        statCard(stats, "❤️", favorites.size.toString(), s("পছন্দ", "Favorites"))
-        content.addView(stats)
-        section("🚀 " + s("দ্রুত প্রবেশ", "Quick access"))
-        actionCard("✍️", s("সব ক্যাপশন দেখুন", "Explore captions")) { showTab("captions") }
-        actionCard("❤️", s("আমার পছন্দের ক্যাপশন", "My favorites")) { showTab("favorites") }
-        actionCard("🛠️", s("অ্যাডমিন প্যানেল", "Admin panel")) { showTab("admin") }
+        statCard(stats, "✍️", captions.size.toString(), s("ক্যাপশন", "Captions"))
+        statCard(stats, "▦", captions.map { it.category }.distinct().size.toString(), s("ক্যাটাগরি", "Categories"))
+        statCard(stats, "♥", favorites.size.toString(), s("পছন্দ", "Favorites"))
+        panel.addView(stats)
+
+        val explore = Button(this).apply {
+            text = s("ক্যাপশন ঘুরে দেখুন  →", "Explore captions  →")
+            isAllCaps = false
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(37, 99, 235))
+                cornerRadius = dp(14).toFloat()
+            }
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { showTab("captions") }
+        }
+        val exploreLp = LinearLayout.LayoutParams(-1, dp(52))
+        exploreLp.topMargin = dp(18)
+        panel.addView(explore, exploreLp)
+
+        panel.addView(TextView(this).apply {
+            text = s("আমাদের সঙ্গে যুক্ত থাকুন", "Connect with us")
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(ink())
+            gravity = Gravity.CENTER
+            setPadding(0, dp(20), 0, dp(12))
+        })
+        val socials = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        dashboardSocial(socials, "f", "Facebook", Color.rgb(24, 119, 242)) {
+            openUrl("https://facebook.com/profile.php?id=61579574025423")
+        }
+        dashboardSocial(socials, "♪", "TikTok", Color.rgb(20, 20, 20)) {
+            openUrl("https://www.tiktok.com/@reality_mirror_123")
+        }
+        dashboardSocial(socials, "▶", "YouTube", Color.rgb(230, 33, 23)) {
+            openUrl("https://www.youtube.com/@Reality_Mirror_Official")
+        }
+        dashboardSocial(socials, "☎", "WhatsApp", Color.rgb(37, 211, 102)) { openWhatsApp() }
+        dashboardSocial(socials, "↗", s("শেয়ার", "Share"), Color.rgb(100, 116, 139)) {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, "REALITY MIRROR — বাস্তবতার আয়না\nhttps://singular-squirrel-300464.netlify.app/")
+            }
+            startActivity(Intent.createChooser(send, s("Reality Mirror শেয়ার করুন", "Share Reality Mirror")))
+        }
+        panel.addView(socials)
+        content.addView(panel)
+
         section("🌟 " + s("জনপ্রিয় ক্যাপশন", "Featured captions"))
         captions.take(3).forEach { captionCard(it) }
-        section("💬 " + s("যোগাযোগ করুন", "Contact us"))
-        actionCard("🟢", s("WhatsApp-এ যোগাযোগ", "Contact us on WhatsApp")) { openWhatsApp() }
+        section("⚙️ " + s("দ্রুত প্রবেশ", "Quick access"))
+        actionCard("❤️", s("আমার পছন্দের ক্যাপশন", "My favorites")) { showTab("favorites") }
+        actionCard("🛠️", s("অ্যাডমিন প্যানেল", "Admin panel")) { showTab("admin") }
         actionCard("🔄", s("অনলাইন ক্যাপশন রিফ্রেশ", "Refresh online captions")) { refreshOnlineCaptions() }
+    }
+
+    private fun dashboardSocial(parent: LinearLayout, symbol: String, label: String, color: Int, action: () -> Unit) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(2), 0, dp(2), 0)
+            setOnClickListener { action() }
+        }
+        val circle = TextView(this).apply {
+            text = symbol
+            textSize = 21f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(color)
+            }
+        }
+        item.addView(circle, LinearLayout.LayoutParams(dp(42), dp(42)))
+        item.addView(TextView(this).apply {
+            text = label
+            textSize = 9f
+            gravity = Gravity.CENTER
+            setTextColor(muted())
+            setPadding(0, dp(5), 0, 0)
+        })
+        parent.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
     private fun statCard(parent: LinearLayout, emoji: String, value: String, label: String) {
