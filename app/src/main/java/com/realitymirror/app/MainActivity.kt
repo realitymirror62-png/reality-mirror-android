@@ -142,14 +142,15 @@ class MainActivity : Activity() {
             super.onDraw(canvas)
             val cx = width / 2f
             val cy = height / 2f
-            val maxRadius = (minOf(width, height) / 2f) - dp(3)
-            val minRadius = maxRadius * 0.66f
+            val maxRadius = (minOf(width, height) / 2f) - dp(2)
+            // Begin just outside the circular logo so the entire expanding ripple remains visible.
+            val logoRadius = if (width >= dp(100)) dp(54).toFloat() else dp(28).toFloat()
+            val minRadius = minOf(logoRadius + dp(2), maxRadius - dp(2).toFloat())
 
-            // Three soft waves expand outward and fade away, then repeat.
             for (i in 0..2) {
                 val progress = (phase + i / 3f) % 1f
-                ripplePaint.alpha = ((1f - progress) * 175).toInt().coerceIn(0, 175)
-                ripplePaint.strokeWidth = dp(2).toFloat() * (1f - progress * 0.35f)
+                ripplePaint.alpha = ((1f - progress) * 190).toInt().coerceIn(0, 190)
+                ripplePaint.strokeWidth = dp(2).toFloat() * (1f - progress * 0.25f)
                 val radius = minRadius + (maxRadius - minRadius) * progress
                 canvas.drawCircle(cx, cy, radius, ripplePaint)
             }
@@ -162,7 +163,7 @@ class MainActivity : Activity() {
     private fun ringedIcon(size: Int, icon: View): FrameLayout {
         return FrameLayout(this).apply {
             addView(AnimatedGreenRing(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
-            addView(icon, FrameLayout.LayoutParams(size - dp(22), size - dp(22), Gravity.CENTER))
+            addView(icon, FrameLayout.LayoutParams(if (size >= dp(100)) size - dp(34) else size - dp(12), if (size >= dp(100)) size - dp(34) else size - dp(12), Gravity.CENTER))
         }
     }
 
@@ -179,14 +180,14 @@ class MainActivity : Activity() {
         }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.reality_mirror_logo)
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
                 setColor(Color.WHITE)
             }
             clipToOutline = true
         }
-        wrap.addView(ringedIcon(dp(124), logo), LinearLayout.LayoutParams(dp(124), dp(124)))
+        wrap.addView(ringedIcon(dp(148), logo), LinearLayout.LayoutParams(dp(148), dp(148)))
         wrap.addView(TextView(this).apply {
             text = "REALITY MIRROR\nবাস্তবতার আয়না"
             gravity = Gravity.CENTER
@@ -283,8 +284,8 @@ class MainActivity : Activity() {
             background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             setOnClickListener { english = !english; savePrefs(); buildShell(); showTab(currentTab) }
         })
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(18)) }
-        val scroll = ScrollView(this).apply { addView(content) }
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(18)); setBackgroundColor(bg()) }
+        val scroll = ScrollView(this).apply { setBackgroundColor(bg()); addView(content) }
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             setPadding(dp(4), dp(6), dp(4), dp(6)); setBackgroundColor(surface())
@@ -298,27 +299,30 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, dp(58), 1f))
         }
         root.addView(top); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); root.addView(nav)
-        val screen = FrameLayout(this)
+        val screen = FrameLayout(this).apply { setBackgroundColor(bg()) }
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
         val whatsappIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_whatsapp_logo)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(Color.WHITE)
-            }
-            clipToOutline = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(1), dp(1), dp(1), dp(1))
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             contentDescription = "WhatsApp"
         }
-        val whatsapp = ringedIcon(dp(68), whatsappIcon).apply {
+        val whatsapp = ringedIcon(dp(76), whatsappIcon).apply {
             contentDescription = "WhatsApp support"
             setOnClickListener { openWhatsApp() }
         }
         whatsappButton = whatsapp
-        screen.addView(whatsapp, FrameLayout.LayoutParams(dp(68), dp(68), Gravity.BOTTOM or Gravity.END).apply {
+        screen.addView(whatsapp, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, dp(16), dp(74))
         })
         setContentView(screen)
+        window.statusBarColor = if (dark) Color.BLACK else Color.WHITE
+        window.navigationBarColor = if (dark) Color.BLACK else Color.WHITE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            window.decorView.systemUiVisibility = if (dark) 0 else
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
         mainHandler.removeCallbacks(whatsappPulse)
         mainHandler.postDelayed(whatsappPulse, 4500L)
     }
@@ -415,7 +419,7 @@ class MainActivity : Activity() {
         dashboardSocial(socials, "▶", "YouTube", Color.rgb(230, 33, 23)) {
             openUrl("https://www.youtube.com/@Reality_Mirror_Official")
         }
-        dashboardSocial(socials, "☎", "WhatsApp", Color.rgb(37, 211, 102)) { openWhatsApp() }
+        dashboardSocial(socials, "", "WhatsApp", Color.rgb(37, 211, 102)) { openWhatsApp() }
         dashboardSocial(socials, "↗", s("শেয়ার", "Share"), Color.rgb(100, 116, 139)) {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -451,6 +455,14 @@ class MainActivity : Activity() {
                     setColor(Color.rgb(10, 10, 10))
                     cornerRadius = dp(10).toFloat()
                 }
+            }
+        } else if (label == "WhatsApp") {
+            ImageView(this).apply {
+                setImageResource(R.drawable.ic_whatsapp_logo)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(5), dp(3), dp(5), dp(3))
+                background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                contentDescription = "WhatsApp"
             }
         } else {
             TextView(this).apply {
