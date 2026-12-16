@@ -3,10 +3,10 @@ name: Build Reality Mirror APK and AAB
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, feature/admin-session-hardening ]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -51,3 +51,18 @@ jobs:
           name: reality-mirror-release-aab
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+      - name: Prepare APK for public download
+        if: github.ref == 'refs/heads/feature/admin-session-hardening'
+        run: cp app/build/outputs/apk/debug/app-debug.apk RealityMirror.apk
+
+      - name: Publish latest APK download
+        if: github.ref == 'refs/heads/feature/admin-session-hardening'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest Reality Mirror APK
+          body: Automatically updated Android APK from the feature/admin-session-hardening branch.
+          files: RealityMirror.apk
+          overwrite_files: true
+          make_latest: true
