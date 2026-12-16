@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private var appScreen: FrameLayout? = null
     private var connectionOverlay: FrameLayout? = null
     private var internetConnected = true
+    private var showingAnalytics = false
     private var whatsappButton: View? = null
     private val whatsappPulse = object : Runnable {
         override fun run() {
@@ -295,7 +296,7 @@ class MainActivity : Activity() {
                     captions.clear()
                     captions.addAll(remote)
                     loading = false
-                    showTab(currentTab)
+                    if (!showingAnalytics) showTab(currentTab)
                     Toast.makeText(this@MainActivity, "অনলাইন ক্যাপশন আপডেট হয়েছে", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
@@ -407,6 +408,7 @@ class MainActivity : Activity() {
 
     private fun showTab(tab: String) {
         currentTab = tab
+        showingAnalytics = false
         content.removeAllViews()
         when (tab) {
             "home" -> dashboard()
@@ -814,6 +816,7 @@ class MainActivity : Activity() {
     }
 
     private fun loadAnalytics(token: String) {
+        showingAnalytics = true
         Toast.makeText(this, "অ্যানালিটিক্স লোড হচ্ছে...", Toast.LENGTH_SHORT).show()
         io.execute {
             try {
