@@ -1022,13 +1022,13 @@ class MainActivity : Activity() {
                     status.addView(LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(dp(12), 0, 0, 0)
-                        addView(TextView(this).apply {
+                        addView(TextView(this@MainActivity).apply {
                             text = if (hasNetwork()) "App Status : Online" else "App Status : Offline"
                             textSize = 17f
                             setTypeface(null, Typeface.BOLD)
                             setTextColor(Color.WHITE)
                         })
-                        addView(TextView(this).apply {
+                        addView(TextView(this@MainActivity).apply {
                             text = if (hasNetwork()) "Everything is working smoothly!" else "Internet connection unavailable"
                             textSize = 12f
                             setTextColor(Color.LTGRAY)
