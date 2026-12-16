@@ -19,6 +19,109 @@ import org.json.JSONObject
 import java.util.UUID
 import java.net.URL
 import android.graphics.BitmapFactory
+import android.animation.ValueAnimator
+import android.animation.ObjectAnimator
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.view.animation.LinearInterpolator
+import android.view.animation.AccelerateDecelerateInterpolator
+
+
+/**
+ * Green expanding water-ripple around a circular Reality Mirror logo.
+ * The logo remains still inside the view; only the rings expand and fade.
+ */
+class RippleLogoView(context: android.content.Context, private val logoRes: Int) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val logo = context.getDrawable(logoRes)
+    private var phase = 0f
+    private var rippleAnimator: ValueAnimator? = null
+    private var floatAnimator: ValueAnimator? = null
+
+    init {
+        contentDescription = "Reality Mirror animated green ripple logo"
+        logo?.setTintList(null)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (rippleAnimator == null) {
+            rippleAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 2600L
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = LinearInterpolator()
+                addUpdateListener { phase = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
+        if (floatAnimator == null) {
+            floatAnimator = ValueAnimator.ofFloat(-3.5f * density, 3.5f * density).apply {
+                duration = 2100L
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = AccelerateDecelerateInterpolator()
+                addUpdateListener { translationY = it.animatedValue as Float }
+                start()
+            }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        rippleAnimator?.cancel()
+        rippleAnimator = null
+        floatAnimator?.cancel()
+        floatAnimator = null
+        translationY = 0f
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val size = minOf(width, height).toFloat()
+        val maxRadius = size * 0.47f
+        val stroke = (2.2f * density).coerceAtLeast(1.5f * density)
+
+        // Three continuous expanding rings; each fades smoothly into the background.
+        for (i in 0..2) {
+            val p = (phase + i / 3f) % 1f
+            val radius = size * (0.23f + 0.24f * p)
+            val alpha = ((1f - p) * 175f).toInt().coerceIn(0, 175)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = stroke * (1f - p * 0.35f)
+            paint.color = Color.argb(alpha, 0, 235, 85)
+            paint.setShadowLayer(9f * density, 0f, 0f, Color.argb(alpha, 0, 255, 75))
+            canvas.drawCircle(cx, cy, radius.coerceAtMost(maxRadius), paint)
+            paint.clearShadowLayer()
+        }
+
+        // Circular green edge and the original app icon; no shake is applied to the logo.
+        val logoRadius = size * 0.225f
+        paint.style = Paint.Style.FILL
+        paint.color = Color.rgb(0, 190, 72)
+        paint.setShadowLayer(8f * density, 0f, 0f, Color.argb(150, 0, 255, 75))
+        canvas.drawCircle(cx, cy, logoRadius + 2f * density, paint)
+        paint.clearShadowLayer()
+
+        val save = canvas.save()
+        val clip = Path().apply { addCircle(cx, cy, logoRadius, Path.Direction.CW) }
+        canvas.clipPath(clip)
+        logo?.bounds = RectF(cx - logoRadius, cy - logoRadius, cx + logoRadius, cy + logoRadius).let {
+            android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt())
+        }
+        logo?.draw(canvas)
+        canvas.restoreToCount(save)
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.5f * density
+        paint.color = Color.argb(230, 115, 255, 155)
+        canvas.drawCircle(cx, cy, logoRadius, paint)
+    }
+}
 
 data class Caption(val text: String, val category: String, val imageUrl: String? = null)
 
@@ -90,11 +193,8 @@ class MainActivity : Activity() {
             setPadding(dp(28), dp(24), dp(28), dp(24))
             setBackgroundColor(Color.rgb(248, 250, 252))
         }
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        root.addView(logo, LinearLayout.LayoutParams(dp(150), dp(150)))
+        val logo = RippleLogoView(this, R.drawable.ic_launcher)
+        root.addView(logo, LinearLayout.LayoutParams(dp(190), dp(190)))
         root.addView(TextView(this).apply {
             text = "REALITY MIRROR\\nবাস্তবতার আয়না"
             gravity = Gravity.CENTER
@@ -186,12 +286,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(12), dp(14), dp(12)); setBackgroundColor(Color.rgb(16, 24, 39))
         }
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Reality Mirror logo"
-        }
-        top.addView(logo, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val logo = RippleLogoView(this, R.drawable.ic_launcher)
+        top.addView(logo, LinearLayout.LayoutParams(dp(60), dp(60)))
         val brand = TextView(this).apply {
             text = "REALITY MIRROR\\n${s("বাস্তবতার আয়না", "THE MIRROR OF REALITY")}"
             setTextColor(Color.WHITE); textSize = 16f; setTypeface(null, Typeface.BOLD)
@@ -288,6 +384,13 @@ class MainActivity : Activity() {
             contentDescription = "WhatsApp"
         }
         c.addView(icon, LinearLayout.LayoutParams(dp(34), dp(34)))
+        // WhatsApp alone shakes briefly, then rests before the next gentle shake.
+        ObjectAnimator.ofFloat(icon, View.ROTATION, 0f, 0f, 0f, -9f, 9f, -7f, 7f, 0f, 0f, 0f).apply {
+            duration = 4800L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = AccelerateDecelerateInterpolator()
+            start()
+        }
         c.addView(TextView(this).apply {
             text = label
             textSize = 15f
@@ -558,37 +661,3 @@ class MainActivity : Activity() {
     @Deprecated("Legacy picker callback for minSdk 23 compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 7201 && resultCode == RESULT_OK) {
-            selectedImageUri = data?.data
-            selectedImageMime = selectedImageUri?.let { contentResolver.getType(it) }
-            Toast.makeText(this, if (selectedImageUri != null) "ছবি নির্বাচন হয়েছে" else "ছবি নির্বাচন হয়নি", Toast.LENGTH_SHORT).show()
-            showTab("admin")
-        }
-    }
-
-    private fun chooseCaptionImage() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
-        }
-        startActivityForResult(intent, 7201)
-    }
-
-    private fun openWhatsApp() = openUrl("https://wa.me/8801885870363")
-    private fun openUrl(url: String) {
-        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-        catch (_: Exception) { Toast.makeText(this, s("লিংক খোলা যাচ্ছে না", "Unable to open link"), Toast.LENGTH_SHORT).show() }
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-    override fun onDestroy() {
-        mainHandler.removeCallbacks(analyticsHeartbeat)
-        io.shutdown()
-        super.onDestroy()
-    }
-
-    override fun onBackPressed() {
-        if (currentTab != "home") showTab("home") else super.onBackPressed()
-    }
-}
