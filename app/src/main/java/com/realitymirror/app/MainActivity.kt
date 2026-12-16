@@ -23,6 +23,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.animation.ObjectAnimator
 import android.widget.*
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.os.Handler
 import android.os.Looper
 import java.io.ByteArrayOutputStream
@@ -57,6 +59,8 @@ class MainActivity : Activity() {
     private var internetConnected = true
     private var showingAnalytics = false
     private var whatsappButton: View? = null
+    private var websiteView: WebView? = null
+    private var websiteReturnTab = "home"
     private val whatsappPulse = object : Runnable {
         override fun run() {
             val target = whatsappButton
@@ -510,7 +514,7 @@ class MainActivity : Activity() {
         dashboardSocial(socials, "↗", s("শেয়ার", "Share"), Color.rgb(100, 116, 139)) {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, "REALITY MIRROR — বাস্তবতার আয়না\nhttps://singular-squirrel-300464.netlify.app/")
+                putExtra(Intent.EXTRA_TEXT, "REALITY MIRROR — বাস্তবতার আয়না\nhttps://imaginative-cajeta-c47be8.netlify.app/")
             }
             startActivity(Intent.createChooser(send, s("Reality Mirror শেয়ার করুন", "Share Reality Mirror")))
         }
@@ -537,6 +541,7 @@ class MainActivity : Activity() {
         section("⚙️ " + s("দ্রুত প্রবেশ", "Quick access"))
         actionCard("❤️", s("আমার পছন্দের ক্যাপশন", "My favorites")) { showTab("favorites") }
         actionCard("🛠️", s("অ্যাডমিন প্যানেল", "Admin panel")) { showTab("admin") }
+        actionCard("🌐", s("ওয়েবসাইট খুলুন", "Open website")) { openWebsite() }
         actionCard("🔄", s("অনলাইন ক্যাপশন রিফ্রেশ", "Refresh online captions")) { refreshOnlineCaptions() }
     }
 
@@ -686,7 +691,7 @@ class MainActivity : Activity() {
             dark = !dark; savePrefs(); buildShell(); showTab("settings")
         }
         actionCard("💬", s("WhatsApp সাপোর্ট", "WhatsApp support")) { openWhatsApp() }
-        actionCard("🌐", s("Reality Mirror ওয়েবসাইট", "Reality Mirror website")) { openUrl("https://singular-squirrel-300464.netlify.app/") }
+        actionCard("🌐", s("Reality Mirror ওয়েবসাইট", "Reality Mirror website")) { openWebsite() }
         section("ℹ️ " + s("অ্যাপ সম্পর্কে", "About"))
         content.addView(TextView(this).apply { text = "Reality Mirror — Version 2.0.0\nবাস্তবতার আয়না 🪞"; textSize = 14f; setTextColor(muted()) })
     }
@@ -1088,6 +1093,61 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun openWebsite() {
+        websiteReturnTab = currentTab
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg())
+        }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setBackgroundColor(if (dark) Color.BLACK else Color.rgb(16, 24, 39))
+        }
+        bar.addView(Button(this).apply {
+            text = "‹ " + s("ফিরে যান", "Back")
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            setOnClickListener { closeWebsite() }
+        })
+        bar.addView(TextView(this).apply {
+            text = "Reality Mirror"
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(Button(this).apply {
+            text = "↻"
+            textSize = 20f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            setOnClickListener { websiteView?.reload() }
+        })
+        val web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            webViewClient = WebViewClient()
+        }
+        websiteView = web
+        page.addView(bar, LinearLayout.LayoutParams(-1, dp(52)))
+        page.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(page)
+        web.loadUrl("https://imaginative-cajeta-c47be8.netlify.app/")
+    }
+
+    private fun closeWebsite() {
+        websiteView?.stopLoading()
+        websiteView?.destroy()
+        websiteView = null
+        buildShell()
+        showTab(websiteReturnTab)
+    }
+
     private fun openWhatsApp() = openUrl("https://wa.me/8801885870363")
     private fun openUrl(url: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -1097,10 +1157,16 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
-        if (currentTab != "home") showTab("home") else super.onBackPressed()
+        val web = websiteView
+        if (web != null) {
+            if (web.canGoBack()) web.goBack() else closeWebsite()
+        } else if (currentTab != "home") showTab("home") else super.onBackPressed()
     }
 
     override fun onDestroy() {
+        websiteView?.stopLoading()
+        websiteView?.destroy()
+        websiteView = null
         mainHandler.removeCallbacks(heartbeat)
         mainHandler.removeCallbacks(whatsappPulse)
         whatsappButton = null
