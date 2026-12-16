@@ -1,4 +1,4 @@
-name: Build Reality Mirror APK and AAB
+name: Build Reality Mirror APK and AAB # Publishes a stable APK download from the feature branch
 
 on:
   workflow_dispatch:
