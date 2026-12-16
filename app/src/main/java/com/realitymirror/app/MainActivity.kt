@@ -1,7 +1,9 @@
 package com.realitymirror.app
 
 import android.app.Activity
+import android.app.DownloadManager
 import android.os.Bundle
+import android.os.Environment
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
@@ -59,6 +61,7 @@ class MainActivity : Activity() {
     private var internetConnected = true
     private var showingAnalytics = false
     private var whatsappButton: View? = null
+    private var appDownloadButton: View? = null
     private var websiteView: WebView? = null
     private var websiteReturnTab = "home"
     private val whatsappPulse = object : Runnable {
@@ -393,6 +396,26 @@ class MainActivity : Activity() {
         screen.addView(whatsapp, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, dp(16), dp(74))
         })
+
+        val downloadButton = TextView(this).apply {
+            text = "⬇\nAPK"
+            gravity = Gravity.CENTER
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            contentDescription = s("অ্যাপ ডাউনলোড করুন", "Download app")
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.rgb(20, 190, 76))
+                setStroke(dp(3), Color.rgb(190, 255, 205))
+            }
+            elevation = dp(10).toFloat()
+            setOnClickListener { downloadApk() }
+        }
+        appDownloadButton = downloadButton
+        screen.addView(downloadButton, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(16), dp(158))
+        })
         appScreen = screen
         connectionOverlay = null
         setContentView(screen)
@@ -412,6 +435,7 @@ class MainActivity : Activity() {
 
     private fun showTab(tab: String) {
         currentTab = tab
+        appDownloadButton?.visibility = if (tab == "home") View.VISIBLE else View.GONE
         showingAnalytics = false
         content.setBackgroundColor(bg())
         (content.parent as? View)?.setBackgroundColor(bg())
@@ -1149,6 +1173,24 @@ class MainActivity : Activity() {
     }
 
     private fun openWhatsApp() = openUrl("https://wa.me/8801885870363")
+    private fun downloadApk() {
+        try {
+            val request = DownloadManager.Request(Uri.parse(APK_DOWNLOAD_URL))
+                .setTitle("Reality Mirror APK")
+                .setDescription(s("Reality Mirror অ্যাপ ডাউনলোড হচ্ছে...", "Downloading Reality Mirror app..."))
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "RealityMirror.apk")
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(true)
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            manager.enqueue(request)
+            Toast.makeText(this, s("ডাউনলোড শুরু হয়েছে। নোটিফিকেশন দেখুন।", "Download started. Check notifications."), Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            openUrl(APK_DOWNLOAD_URL)
+        }
+    }
+
     private fun openUrl(url: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         catch (_: Exception) { Toast.makeText(this, s("লিংক খোলা যাচ্ছে না", "Unable to open link"), Toast.LENGTH_SHORT).show() }
@@ -1179,5 +1221,8 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    companion object { private const val PICK_IMAGE = 4102 }
+    companion object {
+        private const val PICK_IMAGE = 4102
+        private const val APK_DOWNLOAD_URL = "https://github.com/realitymirror62-png/reality-mirror-android/releases/latest/download/RealityMirror.apk"
+    }
 }
