@@ -824,60 +824,233 @@ class MainActivity : Activity() {
                 mainHandler.post {
                     val active = data.optInt("active_users", 0)
                     val today = data.optInt("today_visits", 0)
+                    val green = Color.rgb(37, 211, 102)
+                    val goldAccent = Color.rgb(245, 201, 66)
+                    val panelBg = Color.rgb(5, 15, 10)
                     content.removeAllViews()
-                    val liveHeader = LinearLayout(this).apply {
+                    content.setBackgroundColor(Color.BLACK)
+                    (content.parent as? View)?.setBackgroundColor(Color.BLACK)
+                    content.setPadding(dp(12), dp(14), dp(12), dp(22))
+
+                    val brand = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding(dp(16), dp(14), dp(16), dp(14))
-                        background = android.graphics.drawable.GradientDrawable().apply {
-                            setColor(if (dark) Color.rgb(19, 25, 22) else Color.rgb(239, 251, 243))
-                            cornerRadius = dp(16).toFloat()
-                            setStroke(dp(1), if (dark) Color.rgb(42, 119, 73) else Color.rgb(151, 222, 177))
+                        setPadding(dp(8), dp(4), dp(8), dp(14))
+                    }
+                    val brandLogo = ImageView(this).apply {
+                        setImageResource(R.drawable.reality_mirror_logo)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    }
+                    brand.addView(brandLogo, LinearLayout.LayoutParams(dp(54), dp(54)))
+                    brand.addView(TextView(this).apply {
+                        text = "REALITY MIRROR\\nবাস্তবতার আয়না"
+                        textSize = 17f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.WHITE)
+                        setPadding(dp(12), 0, 0, 0)
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    content.addView(brand)
+
+                    val hero = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(18), dp(18), dp(18), dp(18))
+                        background = android.graphics.drawable.GradientDrawable(
+                            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(Color.rgb(8, 30, 17), panelBg, Color.rgb(12, 24, 14))
+                        ).apply {
+                            cornerRadius = dp(24).toFloat()
+                            setStroke(dp(2), goldAccent)
                         }
                     }
-                    liveHeader.addView(TextView(this).apply {
-                        text = "◉"
-                        textSize = 21f
-                        setTextColor(Color.rgb(37, 211, 102))
-                    })
-                    liveHeader.addView(TextView(this).apply {
-                        text = s("LIVE APP ANALYTICS", "LIVE APP ANALYTICS")
+                    val heroTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                    heroTop.addView(TextView(this).apply {
+                        text = "▮▮▮  LIVE APP ANALYTICS"
                         textSize = 15f
                         setTypeface(null, Typeface.BOLD)
-                        setTextColor(ink())
-                        setPadding(dp(9), 0, 0, 0)
+                        setTextColor(green)
                     }, LinearLayout.LayoutParams(0, -2, 1f))
+                    val liveBadge = TextView(this).apply {
+                        text = if (hasNetwork()) "●  LIVE" else "●  OFFLINE"
+                        textSize = 12f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(if (hasNetwork()) green else Color.LTGRAY)
+                        setPadding(dp(11), dp(7), dp(11), dp(7))
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                            cornerRadius = dp(30).toFloat()
+                            setColor(Color.rgb(3, 26, 13))
+                            setStroke(dp(1), if (hasNetwork()) green else Color.GRAY)
+                        }
+                    }
+                    heroTop.addView(liveBadge)
+                    hero.addView(heroTop)
+
                     val liveDot = View(this).apply {
                         background = android.graphics.drawable.GradientDrawable().apply {
                             shape = android.graphics.drawable.GradientDrawable.OVAL
-                            setColor(if (hasNetwork()) Color.rgb(37, 211, 102) else Color.GRAY)
+                            setColor(if (hasNetwork()) green else Color.GRAY)
                         }
                     }
-                    liveHeader.addView(liveDot, LinearLayout.LayoutParams(dp(11), dp(11)))
-                    liveHeader.addView(TextView(this).apply {
-                        text = if (hasNetwork()) "LIVE" else "OFFLINE"
-                        textSize = 11f
-                        setTypeface(null, Typeface.BOLD)
-                        setTextColor(if (hasNetwork()) Color.rgb(74, 222, 128) else muted())
-                        setPadding(dp(7), 0, 0, 0)
-                    })
-                    content.addView(liveHeader, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
                     if (hasNetwork()) {
-                        ObjectAnimator.ofFloat(liveDot, View.ALPHA, 0.18f, 1f).apply {
-                            duration = 850L
+                        ObjectAnimator.ofFloat(liveBadge, View.ALPHA, 0.55f, 1f).apply {
+                            duration = 900L
                             repeatCount = ObjectAnimator.INFINITE
                             repeatMode = ObjectAnimator.REVERSE
                             start()
                         }
                     }
-                    title("📊 " + s("অ্যাপ অ্যানালিটিক্স", "App analytics"))
-                    val activeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                    statCard(activeRow, "●", active.toString(), s("গত ৫ মিনিটে সক্রিয় ডিভাইস", "Active devices (5 min)"))
-                    content.addView(activeRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-                    val todayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                    statCard(todayRow, "📅", today.toString(), s("আজকের সেশন", "Today's sessions"))
-                    content.addView(todayRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-                    actionCard("↩️", s("অ্যাডমিন প্যানেলে ফিরুন", "Back to admin")) { showTab("admin") }
+
+                    val monitoringRow = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(20), 0, dp(14))
+                    }
+                    val monitoringText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    monitoringText.addView(TextView(this).apply {
+                        text = "Live Monitoring"
+                        textSize = 27f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.WHITE)
+                    })
+                    monitoringText.addView(TextView(this).apply {
+                        text = "বর্তমানে অ্যাপের লাইভ কার্যক্রম"
+                        textSize = 15f
+                        setTextColor(Color.LTGRAY)
+                        setPadding(0, dp(5), 0, dp(12))
+                    })
+                    monitoringText.addView(TextView(this).apply {
+                        text = "⌁  Real-time Activity"
+                        textSize = 17f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(green)
+                    })
+                    monitoringRow.addView(monitoringText, LinearLayout.LayoutParams(0, -2, 1f))
+
+                    val bars = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.BOTTOM
+                        setPadding(dp(5), dp(8), dp(2), dp(8))
+                    }
+                    val heights = listOf(34, 48, 62, 78)
+                    heights.forEachIndexed { index, height ->
+                        val bar = View(this).apply {
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                cornerRadius = dp(5).toFloat()
+                                setColor(if (index == 3) goldAccent else green)
+                            }
+                        }
+                        val lp = LinearLayout.LayoutParams(dp(12), dp(height))
+                        lp.leftMargin = dp(4)
+                        bars.addView(bar, lp)
+                    }
+                    monitoringRow.addView(bars, LinearLayout.LayoutParams(-2, dp(104)))
+                    hero.addView(monitoringRow)
+
+                    val info = TextView(this).apply {
+                        text = "ⓘ  সবুজ LIVE চিহ্নটি অনলাইন সংযোগ সক্রিয় থাকলে জ্বলবে।"
+                        textSize = 12f
+                        setTextColor(Color.rgb(225, 230, 225))
+                        setPadding(dp(12), dp(12), dp(12), dp(12))
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(Color.rgb(20, 31, 25))
+                            cornerRadius = dp(18).toFloat()
+                            setStroke(dp(1), Color.rgb(55, 75, 60))
+                        }
+                    }
+                    hero.addView(info)
+                    content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
+
+                    val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    fun metricCard(icon: String, value: String, label: String, accent: Int): LinearLayout {
+                        return LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            setPadding(dp(8), dp(15), dp(8), dp(15))
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                setColor(Color.rgb(13, 18, 17))
+                                cornerRadius = dp(19).toFloat()
+                                setStroke(dp(1), accent)
+                            }
+                            addView(TextView(this@MainActivity).apply {
+                                text = icon
+                                textSize = 27f
+                                setTextColor(accent)
+                                gravity = Gravity.CENTER
+                            })
+                            addView(TextView(this@MainActivity).apply {
+                                text = value
+                                textSize = 25f
+                                setTypeface(null, Typeface.BOLD)
+                                setTextColor(Color.WHITE)
+                                gravity = Gravity.CENTER
+                                setPadding(0, dp(5), 0, dp(2))
+                            })
+                            addView(TextView(this@MainActivity).apply {
+                                text = label
+                                textSize = 11f
+                                setTextColor(Color.LTGRAY)
+                                gravity = Gravity.CENTER
+                            })
+                        }
+                    }
+                    metrics.addView(metricCard("●", active.toString(), s("সক্রিয় ডিভাইস", "Active devices"), green),
+                        LinearLayout.LayoutParams(0, dp(132), 1f).apply { rightMargin = dp(6) })
+                    metrics.addView(metricCard("◷", today.toString(), s("আজকের সেশন", "Today's sessions"), goldAccent),
+                        LinearLayout.LayoutParams(0, dp(132), 1f).apply { leftMargin = dp(6) })
+                    content.addView(metrics, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+
+                    val status = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(16), dp(14), dp(16), dp(14))
+                        background = android.graphics.drawable.GradientDrawable(
+                            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                            intArrayOf(Color.rgb(7, 55, 25), Color.rgb(17, 25, 17), Color.rgb(65, 48, 8))
+                        ).apply {
+                            cornerRadius = dp(18).toFloat()
+                            setStroke(dp(1), green)
+                        }
+                    }
+                    status.addView(TextView(this).apply {
+                        text = "◎"
+                        textSize = 30f
+                        setTextColor(green)
+                    })
+                    status.addView(LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(12), 0, 0, 0)
+                        addView(TextView(this).apply {
+                            text = if (hasNetwork()) "App Status : Online" else "App Status : Offline"
+                            textSize = 17f
+                            setTypeface(null, Typeface.BOLD)
+                            setTextColor(Color.WHITE)
+                        })
+                        addView(TextView(this).apply {
+                            text = if (hasNetwork()) "Everything is working smoothly!" else "Internet connection unavailable"
+                            textSize = 12f
+                            setTextColor(Color.LTGRAY)
+                        })
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    status.addView(TextView(this).apply {
+                        text = if (hasNetwork()) "✓" else "!"
+                        textSize = 25f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(if (hasNetwork()) green else goldAccent)
+                    })
+                    content.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
+
+                    val back = Button(this).apply {
+                        text = "↩  " + s("অ্যাডমিন প্যানেলে ফিরুন", "Back to admin")
+                        isAllCaps = false
+                        setTextColor(Color.WHITE)
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(Color.rgb(22, 31, 25))
+                            cornerRadius = dp(14).toFloat()
+                            setStroke(dp(1), goldAccent)
+                        }
+                        setOnClickListener { showTab("admin") }
+                    }
+                    content.addView(back, LinearLayout.LayoutParams(-1, dp(50)))
                 }
             } catch (e: Exception) {
                 mainHandler.post { Toast.makeText(this@MainActivity, "অ্যানালিটিক্স পাওয়া যায়নি: ${e.message}", Toast.LENGTH_LONG).show() }
