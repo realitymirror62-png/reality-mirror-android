@@ -409,6 +409,9 @@ class MainActivity : Activity() {
     private fun showTab(tab: String) {
         currentTab = tab
         showingAnalytics = false
+        content.setBackgroundColor(bg())
+        (content.parent as? View)?.setBackgroundColor(bg())
+        content.setPadding(dp(16), dp(14), dp(16), dp(18))
         content.removeAllViews()
         when (tab) {
             "home" -> dashboard()
