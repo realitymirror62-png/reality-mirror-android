@@ -131,27 +131,31 @@ class MainActivity : Activity() {
     }
 
     private inner class AnimatedGreenRing(context: Context) : View(context) {
-        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(37, 211, 102)
-            style = Paint.Style.STROKE
-            strokeWidth = dp(3).toFloat()
-            strokeCap = Paint.Cap.ROUND
-        }
-        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(45, 37, 211, 102)
             style = Paint.Style.STROKE
             strokeWidth = dp(2).toFloat()
         }
-        private var angle = 0f
-        private val bounds = RectF()
+        private var phase = 0f
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val inset = dp(5).toFloat()
-            bounds.set(inset, inset, width - inset, height - inset)
-            canvas.drawArc(bounds, 0f, 360f, false, trackPaint)
-            canvas.drawArc(bounds, angle, 285f, false, ringPaint)
-            angle = (angle + 5f) % 360f
-            if (isShown) postInvalidateDelayed(16L)
+            val cx = width / 2f
+            val cy = height / 2f
+            val maxRadius = (minOf(width, height) / 2f) - dp(3)
+            val minRadius = maxRadius * 0.66f
+
+            // Three soft waves expand outward and fade away, then repeat.
+            for (i in 0..2) {
+                val progress = (phase + i / 3f) % 1f
+                ripplePaint.alpha = ((1f - progress) * 175).toInt().coerceIn(0, 175)
+                ripplePaint.strokeWidth = dp(2).toFloat() * (1f - progress * 0.35f)
+                val radius = minRadius + (maxRadius - minRadius) * progress
+                canvas.drawCircle(cx, cy, radius, ripplePaint)
+            }
+
+            phase = (phase + 0.012f) % 1f
+            if (isShown) postInvalidateDelayed(24L)
         }
     }
 
@@ -175,7 +179,12 @@ class MainActivity : Activity() {
         }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.reality_mirror_logo)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+            clipToOutline = true
         }
         wrap.addView(ringedIcon(dp(124), logo), LinearLayout.LayoutParams(dp(124), dp(124)))
         wrap.addView(TextView(this).apply {
@@ -293,7 +302,12 @@ class MainActivity : Activity() {
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
         val whatsappIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_whatsapp_logo)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+            clipToOutline = true
             contentDescription = "WhatsApp"
         }
         val whatsapp = ringedIcon(dp(68), whatsappIcon).apply {
