@@ -52,6 +52,9 @@ class MainActivity : Activity() {
     private var selectedImageName = ""
     private var loading = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var appScreen: FrameLayout? = null
+    private var connectionOverlay: FrameLayout? = null
+    private var internetConnected = true
     private var whatsappButton: View? = null
     private val whatsappPulse = object : Runnable {
         override fun run() {
@@ -113,21 +116,89 @@ class MainActivity : Activity() {
         val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(network) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun setInternetConnected(connected: Boolean) {
+        if (internetConnected == connected) {
+            if (!connected) showConnectionOverlay()
+            return
+        }
+        internetConnected = connected
+        if (connected) {
+            hideConnectionOverlay()
+            if (!isFinishing) refreshOnlineCaptions()
+        } else {
+            showConnectionOverlay()
+        }
+    }
+
+    private fun checkConnectionState() {
+        if (!isFinishing) setInternetConnected(hasNetwork())
+    }
+
+    private fun showConnectionOverlay() {
+        val host = appScreen ?: return
+        if (connectionOverlay?.parent === host) return
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(232, 0, 0, 0))
+            isClickable = true
+            isFocusable = true
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.reality_mirror_logo)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+            clipToOutline = true
+        }
+        val ripple = FrameLayout(this).apply {
+            addView(AnimatedGreenRing(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
+            addView(logo, FrameLayout.LayoutParams(dp(108), dp(108), Gravity.CENTER))
+        }
+        overlay.addView(ripple, FrameLayout.LayoutParams(dp(172), dp(172), Gravity.CENTER))
+        host.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        connectionOverlay = overlay
+    }
+
+    private fun hideConnectionOverlay() {
+        val overlay = connectionOverlay ?: return
+        (overlay.parent as? ViewGroup)?.removeView(overlay)
+        connectionOverlay = null
     }
 
     private fun registerNetworkListener() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
         try {
             val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    mainHandler.postDelayed({ if (!isFinishing) refreshOnlineCaptions() }, 900)
+                    mainHandler.postDelayed({ checkConnectionState() }, 900)
+                }
+
+                override fun onLost(network: Network) {
+                    mainHandler.postDelayed({ checkConnectionState() }, 250)
+                }
+
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    mainHandler.post { checkConnectionState() }
                 }
             }
             networkCallback = callback
-            cm.registerDefaultNetworkCallback(callback)
-        } catch (_: Exception) {}
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                cm.registerDefaultNetworkCallback(callback)
+            } else {
+                val request = android.net.NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build()
+                cm.registerNetworkCallback(request, callback)
+            }
+            mainHandler.post { checkConnectionState() }
+        } catch (_: Exception) {
+            mainHandler.post { checkConnectionState() }
+        }
     }
 
     private inner class AnimatedGreenRing(context: Context) : View(context) {
@@ -155,15 +226,16 @@ class MainActivity : Activity() {
                 canvas.drawCircle(cx, cy, radius, ripplePaint)
             }
 
-            phase = (phase + 0.012f) % 1f
-            if (isShown) postInvalidateDelayed(24L)
+            phase = (phase + 0.0065f) % 1f
+            if (isShown) postInvalidateDelayed(28L)
         }
     }
 
     private fun ringedIcon(size: Int, icon: View): FrameLayout {
         return FrameLayout(this).apply {
             addView(AnimatedGreenRing(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
-            addView(icon, FrameLayout.LayoutParams(if (size >= dp(100)) size - dp(34) else size - dp(12), if (size >= dp(100)) size - dp(34) else size - dp(12), Gravity.CENTER))
+            val iconSize = if (size >= dp(150)) size - dp(64) else if (size >= dp(100)) size - dp(34) else size - dp(12)
+            addView(icon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
         }
     }
 
@@ -187,7 +259,7 @@ class MainActivity : Activity() {
             }
             clipToOutline = true
         }
-        wrap.addView(ringedIcon(dp(148), logo), LinearLayout.LayoutParams(dp(148), dp(148)))
+        wrap.addView(ringedIcon(dp(176), logo), LinearLayout.LayoutParams(dp(176), dp(176)))
         wrap.addView(TextView(this).apply {
             text = "REALITY MIRROR\nবাস্তবতার আয়না"
             gravity = Gravity.CENTER
@@ -216,7 +288,6 @@ class MainActivity : Activity() {
         if (loading) return
         loading = true
         if (!::content.isInitialized) return
-        showLoading()
         io.execute {
             try {
                 val remote = SupabaseApi.getCaptions()
@@ -257,7 +328,8 @@ class MainActivity : Activity() {
     }
 
     private fun bg() = if (dark) Color.BLACK else Color.WHITE
-    private fun surface() = if (dark) Color.BLACK else Color.WHITE
+    private fun surface() = if (dark) Color.rgb(19, 25, 22) else Color.WHITE
+    private fun dashboardAccent() = if (dark) Color.rgb(39, 112, 72) else Color.rgb(37, 180, 91)
     private fun ink() = if (dark) Color.WHITE else Color.rgb(30, 38, 52)
     private fun muted() = if (dark) Color.rgb(190, 198, 210) else Color.rgb(105, 115, 130)
     private val gold = Color.rgb(201, 154, 59)
@@ -316,7 +388,13 @@ class MainActivity : Activity() {
         screen.addView(whatsapp, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, dp(16), dp(74))
         })
+        appScreen = screen
+        connectionOverlay = null
         setContentView(screen)
+        if (!hasNetwork()) {
+            internetConnected = false
+            showConnectionOverlay()
+        }
         window.statusBarColor = if (dark) Color.BLACK else Color.WHITE
         window.navigationBarColor = if (dark) Color.BLACK else Color.WHITE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -348,7 +426,11 @@ class MainActivity : Activity() {
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(14))
-        background = android.graphics.drawable.GradientDrawable().apply { setColor(surface()); cornerRadius = dp(16).toFloat() }
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(if (dark) Color.rgb(19, 25, 22) else Color.WHITE)
+            cornerRadius = dp(16).toFloat()
+            if (dark) setStroke(dp(1), Color.rgb(38, 74, 54))
+        }
     }
 
     private fun dashboard() {
@@ -357,9 +439,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(20), dp(18), dp(18))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(surface())
+                setColor(if (dark) Color.rgb(19, 25, 22) else Color.WHITE)
                 cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), if (dark) Color.rgb(48, 48, 48) else Color.rgb(232, 237, 245))
+                setStroke(dp(1), if (dark) Color.rgb(46, 126, 78) else Color.rgb(74, 190, 117))
             }
         }
         panel.addView(TextView(this).apply {
@@ -428,6 +510,21 @@ class MainActivity : Activity() {
             startActivity(Intent.createChooser(send, s("Reality Mirror শেয়ার করুন", "Share Reality Mirror")))
         }
         panel.addView(socials)
+        if (!dark) {
+            panel.addView(View(this).apply {
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.rgb(37, 180, 91), Color.rgb(190, 245, 211), Color.WHITE)
+                )
+            }, LinearLayout.LayoutParams(-1, dp(8)))
+        } else {
+            panel.addView(View(this).apply {
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.rgb(31, 112, 67), Color.rgb(201, 154, 59), Color.rgb(31, 112, 67))
+                )
+            }, LinearLayout.LayoutParams(-1, dp(4)))
+        }
         content.addView(panel)
 
         section("🌟 " + s("জনপ্রিয় ক্যাপশন", "Featured captions"))
@@ -725,9 +822,58 @@ class MainActivity : Activity() {
                     val active = data.optInt("active_users", 0)
                     val today = data.optInt("today_visits", 0)
                     content.removeAllViews()
+                    val liveHeader = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(16), dp(14), dp(16), dp(14))
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(if (dark) Color.rgb(19, 25, 22) else Color.rgb(239, 251, 243))
+                            cornerRadius = dp(16).toFloat()
+                            setStroke(dp(1), if (dark) Color.rgb(42, 119, 73) else Color.rgb(151, 222, 177))
+                        }
+                    }
+                    liveHeader.addView(TextView(this).apply {
+                        text = "◉"
+                        textSize = 21f
+                        setTextColor(Color.rgb(37, 211, 102))
+                    })
+                    liveHeader.addView(TextView(this).apply {
+                        text = s("LIVE APP ANALYTICS", "LIVE APP ANALYTICS")
+                        textSize = 15f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(ink())
+                        setPadding(dp(9), 0, 0, 0)
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    val liveDot = View(this).apply {
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(if (hasNetwork()) Color.rgb(37, 211, 102) else Color.GRAY)
+                        }
+                    }
+                    liveHeader.addView(liveDot, LinearLayout.LayoutParams(dp(11), dp(11)))
+                    liveHeader.addView(TextView(this).apply {
+                        text = if (hasNetwork()) "LIVE" else "OFFLINE"
+                        textSize = 11f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(if (hasNetwork()) Color.rgb(74, 222, 128) else muted())
+                        setPadding(dp(7), 0, 0, 0)
+                    })
+                    content.addView(liveHeader, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+                    if (hasNetwork()) {
+                        ObjectAnimator.ofFloat(liveDot, View.ALPHA, 0.18f, 1f).apply {
+                            duration = 850L
+                            repeatCount = ObjectAnimator.INFINITE
+                            repeatMode = ObjectAnimator.REVERSE
+                            start()
+                        }
+                    }
                     title("📊 " + s("অ্যাপ অ্যানালিটিক্স", "App analytics"))
-                    statCard(LinearLayout(this).also { content.addView(it) }, "🟢", active.toString(), s("গত ৫ মিনিটে সক্রিয় ডিভাইস", "Active devices (5 min)"))
-                    statCard(LinearLayout(this).also { content.addView(it) }, "📅", today.toString(), s("আজকের সেশন", "Today's sessions"))
+                    val activeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    statCard(activeRow, "●", active.toString(), s("গত ৫ মিনিটে সক্রিয় ডিভাইস", "Active devices (5 min)"))
+                    content.addView(activeRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+                    val todayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    statCard(todayRow, "📅", today.toString(), s("আজকের সেশন", "Today's sessions"))
+                    content.addView(todayRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
                     actionCard("↩️", s("অ্যাডমিন প্যানেলে ফিরুন", "Back to admin")) { showTab("admin") }
                 }
             } catch (e: Exception) {
@@ -780,10 +926,10 @@ class MainActivity : Activity() {
         mainHandler.removeCallbacks(whatsappPulse)
         whatsappButton = null
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && networkCallback != null) {
-                (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(networkCallback!!)
-            }
+            networkCallback?.let { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it) }
         } catch (_: Exception) {}
+        connectionOverlay = null
+        appScreen = null
         io.shutdown()
         super.onDestroy()
     }
