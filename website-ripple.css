@@ -1,0 +1,64 @@
+/* Reality Mirror — green ocean ripple effect for the website */
+.rm-ripple {
+  --rm-green: #00e85a;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: clamp(150px, 42vw, 220px);
+  aspect-ratio: 1;
+  isolation: isolate;
+}
+.rm-ripple__wave {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 42%;
+  aspect-ratio: 1;
+  border: 2px solid var(--rm-green);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.7);
+  box-shadow: 0 0 12px rgba(0,232,90,.7), inset 0 0 8px rgba(0,232,90,.18);
+  animation: rm-ripple-wave 3.2s ease-out infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+.rm-ripple__wave:nth-child(2) { animation-delay: 1.05s; }
+.rm-ripple__wave:nth-child(3) { animation-delay: 2.1s; }
+.rm-ripple__logo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 46%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 2px solid #00c94b;
+  box-shadow: 0 0 18px rgba(0,232,90,.42);
+  animation: rm-logo-float 2.4s ease-in-out infinite alternate;
+}
+@keyframes rm-ripple-wave {
+  0% { opacity: .82; transform: translate(-50%, -50%) scale(.72); }
+  75% { opacity: .24; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.35); }
+}
+@keyframes rm-logo-float {
+  from { translate: 0 -3px; }
+  to { translate: 0 3px; }
+}
+/* Apply this class only to the WhatsApp contact icon. */
+.rm-whatsapp {
+  transform-origin: 50% 50%;
+  animation: rm-whatsapp-shake 4.8s ease-in-out infinite;
+}
+@keyframes rm-whatsapp-shake {
+  0%, 68%, 100% { transform: rotate(0deg); }
+  70% { transform: rotate(-9deg); }
+  72% { transform: rotate(9deg); }
+  74% { transform: rotate(-7deg); }
+  76% { transform: rotate(7deg); }
+  78% { transform: rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rm-ripple__wave, .rm-ripple__logo, .rm-whatsapp { animation: none !important; }
+  .rm-ripple__wave { opacity: .35; transform: translate(-50%, -50%) scale(1.4); }
+}
