@@ -184,6 +184,12 @@ object SupabaseApi {
             JSONObject().put("p_session_id", sessionId), token)
     }
 
+    fun revokeAdminDeviceSession(token: String, sessionId: String) {
+        request("/rest/v1/rpc/revoke_admin_device_session", "POST",
+            JSONObject().put("p_session_id", sessionId), token)
+        currentAdminDeviceSessionId = null
+    }
+
     fun getActiveNotices(): JSONArray = JSONArray(
         request("/rest/v1/app_notices?select=id,title,message,created_at&is_active=eq.true&order=created_at.desc")
     )
