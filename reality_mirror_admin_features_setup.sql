@@ -15,8 +15,8 @@ alter table public.app_analytics_sessions enable row level security;
 revoke all on public.app_analytics_sessions from anon, authenticated;
 
 create or replace function public.record_app_analytics_session(p_session_id uuid, p_device_id text)
-returns void language plpgsql security definer set search_path = public as $
-begin
+returns void language plpgsql security definer set search_path = public as $$
+$2
     if p_session_id is null or p_device_id is null
        or length(trim(p_device_id)) < 8 or length(p_device_id) > 100 then
         raise exception 'Invalid analytics session';
@@ -25,7 +25,7 @@ begin
     values (p_session_id, p_device_id, now(), now())
     on conflict (session_id) do update set last_seen = now(), device_id = excluded.device_id;
 end;
-$;
+$$;
 grant execute on function public.record_app_analytics_session(uuid, text) to anon, authenticated;
 
 create table if not exists public.app_notices (
@@ -136,8 +136,8 @@ returns boolean
 language plpgsql
 security definer
 set search_path = public
-as $
-declare
+as $$
+$2
     request_session_id text;
 begin
     if not public.is_reality_mirror_admin() then
@@ -160,7 +160,7 @@ begin
 exception when others then
     return false;
 end;
-$;
+$$;
 
 create or replace function public.register_admin_device_session(
     p_session_id uuid,
@@ -244,8 +244,8 @@ returns boolean
 language plpgsql
 security definer
 set search_path = public
-as $
-begin
+as $$
+$2
     update public.admin_device_sessions
        set is_active = false, revoked_at = now()
      where session_id = p_session_id
@@ -253,7 +253,7 @@ begin
        and is_active = true;
     return found;
 end;
-$;
+$$;
 grant execute on function public.revoke_admin_device_session(uuid) to authenticated;
 
 -- Update timestamps consistently.
