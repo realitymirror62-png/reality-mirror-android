@@ -39,6 +39,7 @@ object SupabaseApi {
             conn.readTimeout = 20000
             conn.setRequestProperty("apikey", PUBLISHABLE_KEY)
             conn.setRequestProperty("Authorization", "Bearer $token")
+            currentAdminDeviceSessionId?.let { conn.setRequestProperty("x-admin-device-session-id", it) }
             conn.setRequestProperty("Content-Type", "application/json")
             conn.setRequestProperty("Accept", "application/json")
             if (prefer != null) conn.setRequestProperty("Prefer", prefer)
@@ -134,6 +135,7 @@ object SupabaseApi {
             conn.doOutput = true
             conn.setRequestProperty("apikey", PUBLISHABLE_KEY)
             conn.setRequestProperty("Authorization", "Bearer $token")
+            currentAdminDeviceSessionId?.let { conn.setRequestProperty("x-admin-device-session-id", it) }
             conn.setRequestProperty("Content-Type", mimeType)
             conn.setRequestProperty("x-upsert", "false")
             conn.outputStream.use { it.write(imageBytes) }
