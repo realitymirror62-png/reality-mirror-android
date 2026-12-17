@@ -780,12 +780,12 @@ class MainActivity : Activity() {
             adminManagementPage()
             return
         }
-        if (adminView == "management") {
-            adminManagementPage()
-            addAdminBottomNav()
-            return
+        when (adminView) {
+            "management", "security" -> { adminManagementPage(); addAdminBottomNav() }
+            "content" -> { adminContentFormPage(); addAdminBottomNav() }
+            "analytics" -> loadAnalytics(adminToken!!)
+            else -> adminDashboardScreen()
         }
-        adminDashboardScreen()
     }
 
     private fun adminDashboardScreen() {
@@ -897,10 +897,10 @@ class MainActivity : Activity() {
         })
         quick.addView(quickHeader)
         val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        adminQuickAction(quickRow, "＋", "নতুন\nক্যাপশন", green) { adminView = "management"; showTab("admin") }
-        adminQuickAction(quickRow, "▣", "ছবি\nআপলোড", purple) { adminView = "management"; showTab("admin") }
+        adminQuickAction(quickRow, "＋", "নতুন\nক্যাপশন", green) { adminView = "content"; showTab("admin") }
+        adminQuickAction(quickRow, "▣", "ছবি\nআপলোড", purple) { adminView = "content"; showTab("admin") }
         adminQuickAction(quickRow, "♢", "নোটিশ\nযোগ", cyan) { Toast.makeText(this, "নোটিশ ম্যানেজমেন্ট এখনো সংযুক্ত হয়নি", Toast.LENGTH_SHORT).show() }
-        adminQuickAction(quickRow, "▦", "নতুন\nক্যাটাগরি", goldAccent) { adminView = "management"; showTab("admin") }
+        adminQuickAction(quickRow, "▦", "নতুন\nক্যাটাগরি", goldAccent) { adminView = "content"; showTab("admin") }
         quick.addView(quickRow, LinearLayout.LayoutParams(-1, dp(92)).apply { topMargin = dp(10) })
         content.addView(quick, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
@@ -911,13 +911,100 @@ class MainActivity : Activity() {
         adminBottomItem(navRow, "⚙", "সেটিংস", false) { showTab("settings") }
         adminBottomItem(navRow, "⬡", "সিকিউরিটি", false) {
             Toast.makeText(this, "সেশন সুরক্ষা ও লগআউট সেটিংস", Toast.LENGTH_SHORT).show()
-            adminView = "management"; showTab("admin")
+            adminView = "content"; showTab("admin")
         }
         navPanel.addView(navRow)
         content.addView(navPanel)
     }
 
     private fun adminManagementPage() {
+        content.setBackgroundColor(Color.BLACK)
+        content.setPadding(dp(10), dp(8), dp(10), dp(12))
+        val green = Color.rgb(0, 238, 105)
+        val cyan = Color.rgb(0, 204, 235)
+        val purple = Color.rgb(190, 65, 255)
+        val goldAccent = Color.rgb(255, 185, 0)
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), dp(4), dp(12)) }
+        val logo = ImageView(this).apply { setImageResource(R.drawable.reality_mirror_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Reality Mirror app icon" }
+        header.addView(logo, LinearLayout.LayoutParams(dp(62), dp(62)))
+        header.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0)
+            addView(TextView(this@MainActivity).apply { text = "Reality Mirror"; textSize = 20f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+            addView(TextView(this@MainActivity).apply { text = "# বাস্তবতার আয়না"; textSize = 12f; setTextColor(green) })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "⏻"; textSize = 25f; setTextColor(Color.WHITE)
+            setOnClickListener {
+                adminToken = null; adminRefreshToken = null; adminRefreshChecked = false
+                prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").apply()
+                adminView = "dashboard"; showTab("admin")
+            }
+        })
+        content.addView(header)
+        val intro = adminGlassPanel(green, Color.rgb(2, 17, 12)).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        intro.addView(TextView(this).apply {
+            text = "▤✎"; textSize = 31f; setTextColor(green); gravity = Gravity.CENTER
+            background = adminRound(Color.rgb(4, 55, 31), green, 15)
+        }, LinearLayout.LayoutParams(dp(66), dp(66)))
+        intro.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0)
+            addView(TextView(this@MainActivity).apply { text = "Reality Mirror-এর সকল প্রশাসনিক অপশন"; textSize = 14f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+            addView(TextView(this@MainActivity).apply { text = "এখান থেকে আপনি সম্পূর্ণ নিয়ন্ত্রণ করতে পারবেন"; textSize = 11f; setTextColor(Color.LTGRAY) })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        intro.addView(TextView(this).apply { text = "›"; textSize = 28f; setTextColor(Color.WHITE) })
+        content.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        adminManagementCard("▣", "ক্যাপশন ম্যানেজমেন্ট", "ক্যাপশন যোগ, সম্পাদনা ও মুছে ফেলুন", "মোট: ${captions.size}", purple) { adminView = "content"; showTab("admin") }
+        adminManagementCard("▦", "ক্যাটাগরি ম্যানেজমেন্ট", "নতুন ক্যাটাগরি তৈরি ও পরিচালনা করুন", "মোট: ${captions.map { it.category }.distinct().size}", cyan) { adminView = "content"; showTab("admin") }
+        adminManagementCard("▧", "ছবি ম্যানেজমেন্ট", "ছবি আপলোড ও ক্যাপশনে যুক্ত করুন", "JPG · PNG · WEBP", cyan) { adminView = "content"; showTab("admin") }
+        adminManagementCard("♟", "ব্যবহারকারী ম্যানেজমেন্ট", "ব্যবহারকারীর তথ্য ও নিয়ন্ত্রণ", "মডিউল সংযুক্ত নয়", green) { Toast.makeText(this, "ব্যবহারকারী ম্যানেজমেন্টের ব্যাকএন্ড এখনো যুক্ত করা হয়নি", Toast.LENGTH_LONG).show() }
+        adminManagementCard("⚑", "নোটিশ ও বিজ্ঞাপন", "নোটিশ প্রকাশ ও বিজ্ঞাপন নিয়ন্ত্রণ", "মডিউল সংযুক্ত নয়", purple) { Toast.makeText(this, "নোটিশ ও বিজ্ঞাপন মডিউল এখনো যুক্ত করা হয়নি", Toast.LENGTH_LONG).show() }
+        adminManagementCard("▥", "অ্যানালিটিক্স ও রিপোর্ট", "অ্যাপের পরিসংখ্যান ও রিপোর্ট দেখুন", "লাইভ অ্যাপ অ্যানালিটিক্স", cyan) { adminView = "analytics"; showTab("admin") }
+        adminManagementCard("⬡", "নিরাপত্তা ও সেশন", "অ্যাডমিন সেশন ও নিরাপত্তা সেটিংস", "লগআউট ও সেশন নিয়ন্ত্রণ", goldAccent) { adminView = "security"; showTab("admin") }
+        if (adminView == "security") {
+            val security = adminGlassPanel(goldAccent, Color.rgb(8, 18, 13))
+            security.addView(TextView(this).apply { text = "নিরাপত্তা ও সেশন"; textSize = 17f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+            security.addView(TextView(this).apply { text = "এই ডিভাইসে অ্যাডমিন সেশন সক্রিয়। প্রয়োজনে নিরাপদে লগআউট করুন।"; textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0, dp(6), 0, dp(10)) })
+            security.addView(Button(this).apply {
+                text = "🚪 অ্যাডমিন লগআউট"; styleAdminButton(this, outlined = true)
+                setOnClickListener {
+                    adminToken = null; adminRefreshToken = null; adminRefreshChecked = false
+                    prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").apply()
+                    adminView = "dashboard"; showTab("admin")
+                }
+            })
+            content.addView(security, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        }
+    }
+
+    private fun adminManagementCard(icon: String, heading: String, detail: String, count: String, accent: Int, action: () -> Unit) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(4, 29, 20), Color.rgb(3, 12, 11), Color.rgb(5, 26, 20))
+            ).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), accent) }
+            isClickable = true; isFocusable = true; setOnClickListener { action() }
+        }
+        item.addView(TextView(this).apply {
+            text = icon; textSize = 29f; gravity = Gravity.CENTER; setTextColor(accent)
+            background = adminRound(Color.rgb(5, 40, 31), accent, 14)
+        }, LinearLayout.LayoutParams(dp(66), dp(66)))
+        item.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(4), 0)
+            addView(TextView(this@MainActivity).apply { text = heading; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+            addView(TextView(this@MainActivity).apply { text = detail; textSize = 11f; setTextColor(Color.LTGRAY); setPadding(0, dp(2), 0, dp(5)) })
+            addView(TextView(this@MainActivity).apply {
+                text = count; textSize = 10f; setTextColor(accent); setPadding(dp(7), dp(3), dp(7), dp(3))
+                background = adminRound(Color.rgb(3, 37, 24), accent, 15)
+            })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        item.addView(TextView(this).apply { text = "›"; textSize = 28f; setTextColor(Color.WHITE) })
+        content.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+    }
+
+    private fun adminContentFormPage() {
         content.setBackgroundColor(Color.BLACK)
 
         (content.parent as? View)?.setBackgroundColor(Color.BLACK)
@@ -1184,9 +1271,9 @@ class MainActivity : Activity() {
         val nav = adminGlassPanel(Color.rgb(0, 220, 95), Color.rgb(2, 15, 10))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         adminBottomItem(row, "⌂", "ড্যাশবোর্ড", false) { adminView = "dashboard"; showTab("admin") }
-        adminBottomItem(row, "▤", "ম্যানেজমেন্ট", true) { adminView = "management"; showTab("admin") }
+        adminBottomItem(row, "▤", "ম্যানেজমেন্ট", true) { adminView = "content"; showTab("admin") }
         adminBottomItem(row, "⚙", "সেটিংস", false) { showTab("settings") }
-        adminBottomItem(row, "⬡", "সিকিউরিটি", false) { adminView = "management"; showTab("admin") }
+        adminBottomItem(row, "⬡", "সিকিউরিটি", false) { adminView = "content"; showTab("admin") }
         nav.addView(row)
         content.addView(nav, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
