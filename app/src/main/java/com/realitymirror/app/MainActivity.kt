@@ -1187,7 +1187,7 @@ class MainActivity : Activity() {
                     try {
                         SupabaseApi.createNotice(token, h, m)
                         val list = SupabaseApi.getAdminNotices(token)
-                        mainHandler.post { isEnabled = true; heading.setText(""); message.setText(""); Toast.makeText(this@MainActivity, "নোটিশ প্রকাশ হয়েছে", Toast.LENGTH_SHORT).show(); renderNoticeList(list) }
+                        mainHandler.post { isEnabled = true; heading.setText(""); message.setText(""); Toast.makeText(this@MainActivity, "নোটিশ প্রকাশ হয়েছে", Toast.LENGTH_SHORT).show(); renderNoticeList(list); refreshPublicModules() }
                     } catch (e: Exception) {
                         mainHandler.post { isEnabled = true; Toast.makeText(this@MainActivity, "নোটিশ প্রকাশ হয়নি: ${e.message}", Toast.LENGTH_LONG).show() }
                     }
@@ -1244,7 +1244,7 @@ class MainActivity : Activity() {
                                     val current = adminToken ?: return@execute
                                     SupabaseApi.deleteNotice(current, id)
                                     val fresh = SupabaseApi.getAdminNotices(current)
-                                    mainHandler.post { renderNoticeList(fresh, target); Toast.makeText(this@MainActivity, "নোটিশ মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show() }
+                                    mainHandler.post { renderNoticeList(fresh, target); Toast.makeText(this@MainActivity, "নোটিশ মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show(); refreshPublicModules() }
                                 } catch (e: Exception) { mainHandler.post { Toast.makeText(this@MainActivity, "মুছতে সমস্যা: ${e.message}", Toast.LENGTH_LONG).show() } }
                             }
                         }.show()
@@ -1270,7 +1270,7 @@ class MainActivity : Activity() {
                         val current = adminToken ?: return@execute
                         SupabaseApi.updateNotice(current, id, h.text.toString(), m.text.toString(), active)
                         val fresh = SupabaseApi.getAdminNotices(current)
-                        mainHandler.post { renderNoticeList(fresh); Toast.makeText(this@MainActivity, "নোটিশ আপডেট হয়েছে", Toast.LENGTH_SHORT).show() }
+                        mainHandler.post { renderNoticeList(fresh); Toast.makeText(this@MainActivity, "নোটিশ আপডেট হয়েছে", Toast.LENGTH_SHORT).show(); refreshPublicModules() }
                     } catch (e: Exception) { mainHandler.post { Toast.makeText(this@MainActivity, "আপডেট হয়নি: ${e.message}", Toast.LENGTH_LONG).show() } }
                 }
             }.show()
