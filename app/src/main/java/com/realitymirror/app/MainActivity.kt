@@ -349,8 +349,8 @@ class MainActivity : Activity() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg()) }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(12), dp(14), dp(12))
-            setBackgroundColor(if (dark) Color.BLACK else Color.WHITE)
+            setPadding(dp(18), dp(14), dp(14), dp(14))
+            setBackgroundColor(if (dark) Color.rgb(20, 20, 20) else Color.WHITE)
         }
         val brandLogo = ImageView(this).apply {
             setImageResource(R.drawable.reality_mirror_logo)
@@ -369,10 +369,10 @@ class MainActivity : Activity() {
                 }
             }
         }
-        top.addView(brandLogo, LinearLayout.LayoutParams(dp(48), dp(48)))
+        top.addView(brandLogo, LinearLayout.LayoutParams(dp(64), dp(64)))
         top.addView(TextView(this).apply {
             text = "REALITY MIRROR\n${s("বাস্তবতার আয়না", "THE MIRROR OF REALITY")}"
-            setTextColor(ink()); textSize = 16f; setTypeface(null, Typeface.BOLD)
+            setTextColor(ink()); textSize = 17f; setTypeface(null, Typeface.BOLD)
             setPadding(dp(10), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, dp(54), 1f))
         top.addView(Button(this).apply {
@@ -813,11 +813,13 @@ class MainActivity : Activity() {
                 text = s("Supabase Auth দিয়ে অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।", "Sign in with your Supabase admin email and password.")
                 textSize = 13f; setTextColor(muted()); setPadding(0, 0, 0, dp(12))
             })
-            val email = EditText(this).apply { hint = "Admin email"; inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; setTextColor(ink()) }
-            val password = EditText(this).apply { hint = "Password"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD; setTextColor(ink()) }
-            content.addView(email); content.addView(password)
+            val email = EditText(this).apply { hint = "Admin email"; inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; styleAdminInput(this) }
+            val password = EditText(this).apply { hint = "Password"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD; styleAdminInput(this) }
+            content.addView(email, adminFieldParams())
+            content.addView(password, adminFieldParams())
             content.addView(Button(this).apply {
                 text = "🔐 " + s("নিরাপদে লগইন করুন", "Sign in securely"); isAllCaps = false
+                styleAdminButton(this)
                 setOnClickListener {
                     val em = email.text.toString().trim(); val pw = password.text.toString()
                     if (em.isBlank() || pw.isBlank()) { Toast.makeText(this@MainActivity, "ইমেইল ও পাসওয়ার্ড লিখুন", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
@@ -868,11 +870,14 @@ class MainActivity : Activity() {
             }
         }
         content.addView(TextView(this).apply { text = "✓ Supabase admin session active"; setTextColor(gold); textSize = 13f })
-        val category = EditText(this).apply { hint = s("ক্যাটাগরি নির্বাচন বা নাম লিখুন", "Category name"); setTextColor(ink()) }
-        val body = EditText(this).apply { hint = s("ইমোজি সহ ক্যাপশন লিখুন", "Write a caption with emojis"); minLines = 3; setTextColor(ink()) }
-        val imageStatus = TextView(this).apply { tag = "imageStatus"; text = s("কোনো ছবি নির্বাচন করা হয়নি", "No image selected"); setTextColor(muted()); setPadding(0, dp(8), 0, dp(8)) }
-        content.addView(category); content.addView(Button(this).apply {
-            text = "➕ " + s("নতুন ক্যাটাগরি তৈরি", "Create new category"); isAllCaps = false
+        content.addView(adminSectionTitle(s("ক্যাটাগরি ব্যবস্থাপনা", "CATEGORY MANAGEMENT")))
+        val category = EditText(this).apply { hint = s("ক্যাটাগরি নির্বাচন বা নাম লিখুন", "Category name"); styleAdminInput(this) }
+        val body = EditText(this).apply { hint = s("ইমোজি সহ ক্যাপশন লিখুন", "Write a caption with emojis"); minLines = 3; styleAdminInput(this) }
+        val imageStatus = TextView(this).apply { tag = "imageStatus"; text = s("কোনো ছবি নির্বাচন করা হয়নি", "No image selected"); setTextColor(Color.rgb(168, 190, 176)); setPadding(dp(12), dp(10), dp(12), dp(10)) }
+        content.addView(category, adminFieldParams())
+        content.addView(Button(this).apply {
+            text = "＋ " + s("নতুন ক্যাটাগরি তৈরি", "Create new category"); isAllCaps = false
+            styleAdminButton(this, outlined = true)
             setOnClickListener {
                 val name = category.text.toString().trim()
                 if (name.isBlank()) { Toast.makeText(this@MainActivity, "ক্যাটাগরির নাম লিখুন", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
@@ -883,17 +888,20 @@ class MainActivity : Activity() {
                 }
             }
         })
-        content.addView(body)
+        content.addView(adminSectionTitle(s("ক্যাপশন ও ছবি যোগ করুন", "ADD CAPTION & IMAGE")))
+        content.addView(body, adminFieldParams(minHeight = dp(112)))
         content.addView(Button(this).apply {
-            text = "🖼️ " + s("ছবি নির্বাচন করুন", "Choose an image"); isAllCaps = false
+            text = "▣  " + s("ছবি নির্বাচন করুন", "Choose an image"); isAllCaps = false
+            styleAdminButton(this, outlined = true)
             setOnClickListener {
                 val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
                 startActivityForResult(intent, PICK_IMAGE)
             }
         })
-        content.addView(imageStatus)
+        content.addView(imageStatus, adminFieldParams())
         content.addView(Button(this).apply {
-            text = "🚀 " + s("অনলাইনে ক্যাপশন প্রকাশ করুন", "Publish caption online"); isAllCaps = false
+            text = "↗  " + s("অনলাইনে ক্যাপশন প্রকাশ করুন", "Publish caption online"); isAllCaps = false
+            styleAdminButton(this)
             setOnClickListener {
                 val catName = category.text.toString().trim(); val captionText = body.text.toString().trim()
                 if (catName.isBlank() || captionText.isBlank()) { Toast.makeText(this@MainActivity, "ক্যাটাগরি ও ক্যাপশন লিখুন", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
@@ -963,6 +971,51 @@ class MainActivity : Activity() {
         parent.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply {
             setMargins(dp(3), 0, dp(3), 0)
         })
+    }
+
+    private fun adminFieldParams(minHeight: Int = dp(54)): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(-1, minHeight).apply { bottomMargin = dp(12) }
+
+    private fun adminInputBackground(): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.rgb(10, 20, 15))
+            cornerRadius = dp(13).toFloat()
+            setStroke(dp(1), Color.rgb(42, 112, 69))
+        }
+
+    private fun styleAdminInput(field: EditText) {
+        field.setTextColor(Color.WHITE)
+        field.setHintTextColor(Color.rgb(132, 153, 139))
+        field.textSize = 15f
+        field.setPadding(dp(14), dp(13), dp(14), dp(13))
+        field.background = adminInputBackground()
+        field.setSingleLine(false)
+    }
+
+    private fun styleAdminButton(button: Button, outlined: Boolean = false) {
+        button.isAllCaps = false
+        button.textSize = 14f
+        button.setTypeface(null, Typeface.BOLD)
+        button.setTextColor(if (outlined) Color.rgb(100, 245, 151) else Color.WHITE)
+        button.minimumHeight = dp(54)
+        button.setPadding(dp(14), dp(10), dp(14), dp(10))
+        button.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            if (outlined) intArrayOf(Color.rgb(7, 27, 17), Color.rgb(9, 36, 22))
+            else intArrayOf(Color.rgb(13, 132, 65), Color.rgb(24, 185, 91))
+        ).apply {
+            cornerRadius = dp(13).toFloat()
+            setStroke(dp(1), if (outlined) Color.rgb(38, 174, 91) else Color.rgb(54, 220, 119))
+        }
+        button.stateListAnimator = null
+    }
+
+    private fun adminSectionTitle(label: String): TextView = TextView(this).apply {
+        text = label
+        textSize = 12f
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(Color.rgb(91, 231, 145))
+        setPadding(dp(3), dp(14), 0, dp(9))
     }
 
     private fun loadAnalytics(token: String) {
