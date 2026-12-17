@@ -489,7 +489,6 @@ class MainActivity : Activity() {
         currentTab = tab
         appDownloadButton?.visibility = if (tab == "home") View.VISIBLE else View.GONE
         mainNav?.visibility = if (tab == "admin") View.GONE else View.VISIBLE
-        if (tab == "admin") adminView = "dashboard"
         showingAnalytics = false
         content.setBackgroundColor(bg())
         (content.parent as? View)?.setBackgroundColor(bg())
