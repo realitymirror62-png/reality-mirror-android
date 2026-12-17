@@ -184,30 +184,9 @@ class MainActivity : Activity() {
         if (!isFinishing) setInternetConnected(hasNetwork())
     }
 
+    // Offline status must never cover the admin UI. Keep existing content visible.
     private fun showConnectionOverlay() {
-        val host = appScreen ?: return
-        if (connectionOverlay?.parent === host) return
-        val overlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.argb(232, 0, 0, 0))
-            isClickable = true
-            isFocusable = true
-        }
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.reality_mirror_logo)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(Color.WHITE)
-            }
-            clipToOutline = true
-        }
-        val ripple = FrameLayout(this).apply {
-            addView(AnimatedGreenRing(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
-            addView(logo, FrameLayout.LayoutParams(dp(108), dp(108), Gravity.CENTER))
-        }
-        overlay.addView(ripple, FrameLayout.LayoutParams(dp(172), dp(172), Gravity.CENTER))
-        host.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-        connectionOverlay = overlay
+        hideConnectionOverlay()
     }
 
     private fun hideConnectionOverlay() {
@@ -518,7 +497,7 @@ class MainActivity : Activity() {
         setContentView(screen)
         if (!hasNetwork()) {
             internetConnected = false
-            showConnectionOverlay()
+            hideConnectionOverlay()
         }
         window.statusBarColor = if (dark) Color.BLACK else Color.WHITE
         window.navigationBarColor = if (dark) Color.BLACK else Color.WHITE
