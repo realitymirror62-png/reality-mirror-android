@@ -11,6 +11,19 @@ object SupabaseApi {
     const val BASE_URL = "https://olhbfmomvnqgvybdymek.supabase.co"
     const val PUBLISHABLE_KEY = "sb_publishable_hRaKu36wuiMSOZtVC3VTkQ_LojRhm8h"
     private const val BUCKET = "reality-mirror-images"
+    @Volatile private var currentAdminDeviceSessionId: String? = null
+
+    fun setCurrentAdminDeviceSession(sessionId: String?) {
+        currentAdminDeviceSessionId = sessionId
+    }
+
+    private fun requireActiveAdminDeviceSession(token: String) {
+        val sessionId = currentAdminDeviceSessionId
+            ?: throw IllegalStateException("এই ডিভাইসের অ্যাডমিন সেশন নিবন্ধিত নয়। আবার লগইন করুন।")
+        val active = request("/rest/v1/rpc/is_admin_device_session_active", "POST",
+            JSONObject().put("p_session_id", sessionId), token).trim() == "true"
+        if (!active) throw IllegalStateException("এই অ্যাডমিন সেশনটি অন্য ডিভাইস থেকে বাতিল করা হয়েছে। আবার লগইন করুন।")
+    }
 
     private fun request(
         path: String,
@@ -77,11 +90,15 @@ object SupabaseApi {
         return verifyAdminSession(JSONObject(request("/auth/v1/token?grant_type=refresh_token", "POST", body)))
     }
 
-    fun getCategories(token: String): JSONArray = JSONArray(
-        request("/rest/v1/categories?select=id,name,slug,sort_order&order=sort_order.asc", token = token)
-    )
+    fun getCategories(token: String): JSONArray {
+        requireActiveAdminDeviceSession(token)
+        return JSONArray(
+            request("/rest/v1/categories?select=id,name,slug,sort_order&order=sort_order.asc", token = token)
+        )
+    }
 
     fun addCategory(token: String, name: String): String {
+        requireActiveAdminDeviceSession(token)
         require(name.isNotBlank()) { "ক্যাটাগরির নাম লিখুন" }
         val existing = getCategories(token)
         for (i in 0 until existing.length()) {
@@ -100,6 +117,7 @@ object SupabaseApi {
     }
 
     fun uploadImage(token: String, imageBytes: ByteArray, mimeType: String): String {
+        requireActiveAdminDeviceSession(token)
         require(imageBytes.isNotEmpty()) { "ছবিটি খালি" }
         require(imageBytes.size <= 5 * 1024 * 1024) { "ছবির সাইজ ৫ MB-এর বেশি হতে পারবে না" }
         require(mimeType in listOf("image/jpeg", "image/png", "image/webp")) {
@@ -130,6 +148,7 @@ object SupabaseApi {
     }
 
     fun addCaption(token: String, categoryId: String, content: String, imageUrl: String? = null) {
+        requireActiveAdminDeviceSession(token)
         val body = JSONObject()
             .put("category_id", categoryId)
             .put("content", content)
@@ -152,6 +171,7 @@ object SupabaseApi {
             .put("p_device_id", deviceId)
             .put("p_device_name", deviceName)
         request("/rest/v1/rpc/register_admin_device_session", "POST", body, token)
+        currentAdminDeviceSessionId = sessionId
     }
 
     fun isAdminDeviceSessionActive(token: String, sessionId: String): Boolean {
@@ -168,17 +188,20 @@ object SupabaseApi {
         request("/rest/v1/app_notices?select=id,title,message,created_at&is_active=eq.true&order=created_at.desc")
     )
 
-    fun getAdminNotices(token: String): JSONArray = JSONArray(
-        request("/rest/v1/app_notices?select=id,title,message,is_active,created_at&order=created_at.desc", token = token)
-    )
+    fun getAdminNotices(token: String): JSONArray {
+        requireActiveAdminDeviceSession(token)
+        return JSONArray(request("/rest/v1/app_notices?select=id,title,message,is_active,created_at&order=created_at.desc", token = token))
+    }
 
     fun createNotice(token: String, title: String, message: String) {
+        requireActiveAdminDeviceSession(token)
         require(title.isNotBlank() && message.isNotBlank()) { "নোটিশের শিরোনাম ও বার্তা লিখুন" }
         val body = JSONObject().put("title", title.trim()).put("message", message.trim()).put("is_active", true)
         request("/rest/v1/app_notices", "POST", body, token, "return=minimal")
     }
 
     fun updateNotice(token: String, id: String, title: String, message: String, active: Boolean) {
+        requireActiveAdminDeviceSession(token)
         require(title.isNotBlank() && message.isNotBlank()) { "নোটিশের শিরোনাম ও বার্তা লিখুন" }
         val body = JSONObject().put("title", title.trim()).put("message", message.trim())
             .put("is_active", active).put("updated_at", "now()")
@@ -186,6 +209,7 @@ object SupabaseApi {
     }
 
     fun deleteNotice(token: String, id: String) {
+        requireActiveAdminDeviceSession(token)
         request("/rest/v1/app_notices?id=eq.$id", "DELETE", null, token, "return=minimal")
     }
 
@@ -197,6 +221,7 @@ object SupabaseApi {
     }
 
     fun updateAdSettings(token: String, enabled: Boolean, unitId: String) {
+        requireActiveAdminDeviceSession(token)
         require(unitId.isBlank() || unitId.matches(Regex("ca-app-pub-[0-9]+/[0-9]+"))) {
             "সঠিক AdMob Banner Unit ID লিখুন"
         }
@@ -206,7 +231,8 @@ object SupabaseApi {
         request("/rest/v1/app_ad_settings?id=eq.1", "PATCH", body, token, "return=minimal")
     }
 
-    fun getAnalytics(token: String): JSONObject = JSONObject(
-        request("/rest/v1/rpc/get_app_analytics", "POST", JSONObject(), token)
-    )
+    fun getAnalytics(token: String): JSONObject {
+        requireActiveAdminDeviceSession(token)
+        return JSONObject(request("/rest/v1/rpc/get_app_analytics", "POST", JSONObject(), token))
+    }
 }
