@@ -1081,10 +1081,7 @@ class MainActivity : Activity() {
         adminBottomItem(navRow, "⌂", "ড্যাশবোর্ড", true) { adminView = "dashboard"; showTab("admin") }
         adminBottomItem(navRow, "▤", "ম্যানেজমেন্ট", false) { adminView = "management"; showTab("admin") }
         adminBottomItem(navRow, "⚙", "সেটিংস", false) { showTab("settings") }
-        adminBottomItem(navRow, "⬡", "সিকিউরিটি", false) {
-            Toast.makeText(this, "সেশন সুরক্ষা ও লগআউট সেটিংস", Toast.LENGTH_SHORT).show()
-            adminView = "content"; showTab("admin")
-        }
+        adminBottomItem(navRow, "⬡", "সিকিউরিটি", false) { adminView = "security"; showTab("admin") }
         navPanel.addView(navRow)
         content.addView(navPanel)
     }
@@ -1128,7 +1125,6 @@ class MainActivity : Activity() {
         adminManagementCard("▣", "ক্যাপশন ম্যানেজমেন্ট", "ক্যাপশন যোগ, সম্পাদনা ও মুছে ফেলুন", "মোট: ${captions.size}", purple) { adminView = "content"; showTab("admin") }
         adminManagementCard("▦", "ক্যাটাগরি ম্যানেজমেন্ট", "নতুন ক্যাটাগরি তৈরি ও পরিচালনা করুন", "মোট: ${captions.map { it.category }.distinct().size}", cyan) { adminView = "content"; showTab("admin") }
         adminManagementCard("▧", "ছবি ম্যানেজমেন্ট", "ছবি আপলোড ও ক্যাপশনে যুক্ত করুন", "JPG · PNG · WEBP", cyan) { adminView = "content"; showTab("admin") }
-        adminManagementCard("♟", "ব্যবহারকারী ম্যানেজমেন্ট", "ব্যবহারকারীর তথ্য ও নিয়ন্ত্রণ", "আলাদা মডিউল প্রয়োজন", green) { Toast.makeText(this, "ব্যবহারকারী অ্যাকাউন্ট ম্যানেজমেন্ট এই আপডেটের আওতায় নেই", Toast.LENGTH_LONG).show() }
         adminManagementCard("⚑", "নোটিশ ম্যানেজমেন্ট", "নোটিশ প্রকাশ, সম্পাদনা ও মুছে ফেলুন", "সার্ভার সংযুক্ত", purple) { adminView = "notices"; showTab("admin") }
         adminManagementCard("▣", "বিজ্ঞাপন নিয়ন্ত্রণ", "ব্যানার বিজ্ঞাপন চালু/বন্ধ ও Unit ID", "AdMob নিয়ন্ত্রণ", goldAccent) { adminView = "ads"; showTab("admin") }
         adminManagementCard("▥", "অ্যানালিটিক্স ও রিপোর্ট", "অ্যাপের পরিসংখ্যান ও রিপোর্ট দেখুন", "লাইভ অ্যাপ অ্যানালিটিক্স", cyan) { adminView = "analytics"; showTab("admin") }
@@ -1723,7 +1719,7 @@ class MainActivity : Activity() {
         adminBottomItem(row, "⌂", "ড্যাশবোর্ড", false) { adminView = "dashboard"; showTab("admin") }
         adminBottomItem(row, "▤", "ম্যানেজমেন্ট", true) { adminView = "management"; showTab("admin") }
         adminBottomItem(row, "⚙", "সেটিংস", false) { showTab("settings") }
-        adminBottomItem(row, "⬡", "সিকিউরিটি", false) { adminView = "content"; showTab("admin") }
+        adminBottomItem(row, "⬡", "সিকিউরিটি", false) { adminView = "security"; showTab("admin") }
         nav.addView(row)
         content.addView(nav, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
