@@ -144,6 +144,68 @@ object SupabaseApi {
         request("/rest/v1/rpc/record_app_analytics_session", "POST", body, token)
     }
 
+
+    // One active admin device per account. A new login revokes earlier app sessions.
+    fun registerAdminDeviceSession(token: String, sessionId: String, deviceId: String, deviceName: String) {
+        val body = JSONObject()
+            .put("p_session_id", sessionId)
+            .put("p_device_id", deviceId)
+            .put("p_device_name", deviceName)
+        request("/rest/v1/rpc/register_admin_device_session", "POST", body, token)
+    }
+
+    fun isAdminDeviceSessionActive(token: String, sessionId: String): Boolean {
+        val body = JSONObject().put("p_session_id", sessionId)
+        return request("/rest/v1/rpc/is_admin_device_session_active", "POST", body, token).trim() == "true"
+    }
+
+    fun recordAdminDeviceHeartbeat(token: String, sessionId: String) {
+        request("/rest/v1/rpc/record_admin_device_heartbeat", "POST",
+            JSONObject().put("p_session_id", sessionId), token)
+    }
+
+    fun getActiveNotices(): JSONArray = JSONArray(
+        request("/rest/v1/app_notices?select=id,title,message,created_at&is_active=eq.true&order=created_at.desc")
+    )
+
+    fun getAdminNotices(token: String): JSONArray = JSONArray(
+        request("/rest/v1/app_notices?select=id,title,message,is_active,created_at&order=created_at.desc", token = token)
+    )
+
+    fun createNotice(token: String, title: String, message: String) {
+        require(title.isNotBlank() && message.isNotBlank()) { "নোটিশের শিরোনাম ও বার্তা লিখুন" }
+        val body = JSONObject().put("title", title.trim()).put("message", message.trim()).put("is_active", true)
+        request("/rest/v1/app_notices", "POST", body, token, "return=minimal")
+    }
+
+    fun updateNotice(token: String, id: String, title: String, message: String, active: Boolean) {
+        require(title.isNotBlank() && message.isNotBlank()) { "নোটিশের শিরোনাম ও বার্তা লিখুন" }
+        val body = JSONObject().put("title", title.trim()).put("message", message.trim())
+            .put("is_active", active).put("updated_at", "now()")
+        request("/rest/v1/app_notices?id=eq.$id", "PATCH", body, token, "return=minimal")
+    }
+
+    fun deleteNotice(token: String, id: String) {
+        request("/rest/v1/app_notices?id=eq.$id", "DELETE", null, token, "return=minimal")
+    }
+
+    fun getAdSettings(): JSONObject {
+        val arr = JSONArray(request("/rest/v1/app_ad_settings?select=banner_enabled,banner_unit_id&id=eq.1"))
+        return if (arr.length() > 0) arr.getJSONObject(0) else JSONObject()
+            .put("banner_enabled", true)
+            .put("banner_unit_id", "ca-app-pub-3940256099942544/9214589741")
+    }
+
+    fun updateAdSettings(token: String, enabled: Boolean, unitId: String) {
+        require(unitId.isBlank() || unitId.matches(Regex("ca-app-pub-[0-9]+/[0-9]+"))) {
+            "সঠিক AdMob Banner Unit ID লিখুন"
+        }
+        val body = JSONObject().put("id", 1).put("banner_enabled", enabled)
+            .put("banner_unit_id", unitId.ifBlank { "ca-app-pub-3940256099942544/9214589741" })
+            .put("updated_at", "now()")
+        request("/rest/v1/app_ad_settings?id=eq.1", "PATCH", body, token, "return=minimal")
+    }
+
     fun getAnalytics(token: String): JSONObject = JSONObject(
         request("/rest/v1/rpc/get_app_analytics", "POST", JSONObject(), token)
     )
