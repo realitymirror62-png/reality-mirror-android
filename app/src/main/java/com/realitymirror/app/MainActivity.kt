@@ -451,6 +451,48 @@ class MainActivity : Activity() {
         screen.addView(whatsapp, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, dp(16), dp(74))
         })
+        // Allow the WhatsApp floating button to be dragged anywhere within the app screen.
+        var dragDownX = 0f
+        var dragDownY = 0f
+        var startViewX = 0f
+        var startViewY = 0f
+        var didDrag = false
+        val dragSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        whatsapp.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    dragDownX = event.rawX
+                    dragDownY = event.rawY
+                    startViewX = view.x
+                    startViewY = view.y
+                    didDrag = false
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - dragDownX
+                    val dy = event.rawY - dragDownY
+                    if (kotlin.math.abs(dx) > dragSlop || kotlin.math.abs(dy) > dragSlop) didDrag = true
+                    if (didDrag) {
+                        val maxX = (screen.width - view.width).coerceAtLeast(0)
+                        val maxY = (screen.height - view.height).coerceAtLeast(0)
+                        val newX = (startViewX + dx).toInt().coerceIn(0, maxX)
+                        val newY = (startViewY + dy).toInt().coerceIn(0, maxY)
+                        val params = view.layoutParams as FrameLayout.LayoutParams
+                        params.gravity = Gravity.TOP or Gravity.START
+                        params.leftMargin = newX
+                        params.topMargin = newY
+                        view.layoutParams = params
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (!didDrag) view.performClick()
+                    true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> true
+                else -> true
+            }
+        }
 
         val downloadButton = TextView(this).apply {
             text = "⬇\nAPK"
