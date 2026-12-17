@@ -127,7 +127,7 @@ begin
 exception when others then
     return false;
 end;
-$;
+$$;
 
 -- Restrictive policies make device-session revocation enforceable at the database layer.
 -- Non-admin authenticated users are unaffected; Reality Mirror admins need an active session header.
