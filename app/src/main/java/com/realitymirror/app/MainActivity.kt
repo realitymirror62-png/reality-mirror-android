@@ -369,7 +369,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        top.addView(brandLogo, LinearLayout.LayoutParams(dp(64), dp(64)))
+        top.addView(brandLogo, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(TextView(this).apply {
             text = "REALITY MIRROR\n${s("বাস্তবতার আয়না", "THE MIRROR OF REALITY")}"
             setTextColor(ink()); textSize = 17f; setTypeface(null, Typeface.BOLD)
@@ -738,7 +738,7 @@ class MainActivity : Activity() {
     private fun adminPage() {
         content.setBackgroundColor(Color.BLACK)
         (content.parent as? View)?.setBackgroundColor(Color.BLACK)
-        content.setPadding(dp(12), dp(14), dp(12), dp(24))
+        content.setPadding(dp(12), dp(10), dp(12), dp(18))
 
         val adminHero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -798,7 +798,7 @@ class MainActivity : Activity() {
         adminMetric(overview, captions.size.toString(), s("মোট ক্যাপশন", "Captions"), "▤", Color.rgb(40, 220, 112))
         adminMetric(overview, captions.map { it.category }.distinct().size.toString(), s("ক্যাটাগরি", "Categories"), "▦", Color.rgb(190, 105, 255))
         adminMetric(overview, favorites.size.toString(), s("পছন্দ", "Saved"), "♥", Color.rgb(40, 190, 235))
-        content.addView(overview, LinearLayout.LayoutParams(-1, dp(112)).apply { bottomMargin = dp(16) })
+        content.addView(overview, LinearLayout.LayoutParams(-1, dp(108)).apply { bottomMargin = dp(12) })
 
         content.addView(TextView(this).apply {
             text = s("কনটেন্ট ম্যানেজমেন্ট", "CONTENT MANAGEMENT")
@@ -870,7 +870,6 @@ class MainActivity : Activity() {
             }
         }
         content.addView(TextView(this).apply { text = "✓ Supabase admin session active"; setTextColor(gold); textSize = 13f })
-        content.addView(adminSectionTitle(s("ক্যাটাগরি ব্যবস্থাপনা", "CATEGORY MANAGEMENT")))
         val category = EditText(this).apply { hint = s("ক্যাটাগরি নির্বাচন বা নাম লিখুন", "Category name"); styleAdminInput(this) }
         val body = EditText(this).apply { hint = s("ইমোজি সহ ক্যাপশন লিখুন", "Write a caption with emojis"); minLines = 3; styleAdminInput(this) }
         val imageStatus = TextView(this).apply { tag = "imageStatus"; text = s("কোনো ছবি নির্বাচন করা হয়নি", "No image selected"); setTextColor(Color.rgb(168, 190, 176)); setPadding(dp(12), dp(10), dp(12), dp(10)) }
@@ -888,7 +887,6 @@ class MainActivity : Activity() {
                 }
             }
         })
-        content.addView(adminSectionTitle(s("ক্যাপশন ও ছবি যোগ করুন", "ADD CAPTION & IMAGE")))
         content.addView(body, adminFieldParams(minHeight = dp(112)))
         content.addView(Button(this).apply {
             text = "▣  " + s("ছবি নির্বাচন করুন", "Choose an image"); isAllCaps = false
