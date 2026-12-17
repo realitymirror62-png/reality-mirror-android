@@ -173,6 +173,23 @@ grant execute on function public.register_admin_device_session(uuid, text, text)
 grant execute on function public.is_admin_device_session_active(uuid) to authenticated;
 grant execute on function public.record_admin_device_heartbeat(uuid) to authenticated;
 
+create or replace function public.revoke_admin_device_session(p_session_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+    update public.admin_device_sessions
+       set is_active = false, revoked_at = now()
+     where session_id = p_session_id
+       and user_id = auth.uid()
+       and is_active = true;
+    return found;
+end;
+$;
+grant execute on function public.revoke_admin_device_session(uuid) to authenticated;
+
 -- Update timestamps consistently.
 create or replace function public.set_reality_mirror_updated_at()
 returns trigger
