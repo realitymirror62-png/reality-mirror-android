@@ -113,6 +113,10 @@ class MainActivity : Activity() {
     @Volatile private var remoteAdsEnabled = true
     @Volatile private var remoteBannerUnitId = "ca-app-pub-3940256099942544/9214589741"
     @Volatile private var adminSessionCheckRunning = false
+    private var activeVisitorCount = "—"
+    private var todayVisitorCount = "—"
+    @Volatile private var dashboardAnalyticsLoading = false
+    @Volatile private var dashboardAnalyticsLoaded = false
     @Volatile private var adsInitialized = false
     private val whatsappPulse = object : Runnable {
         override fun run() {
@@ -152,6 +156,32 @@ class MainActivity : Activity() {
         Caption("💪 পরিশ্রম কখনো বৃথা যায় না।", "অনুপ্রেরণা"),
         Caption("🤲 আল্লাহর ওপর ভরসা রাখো, তিনি উত্তম পরিকল্পনাকারী।", "ইসলামিক")
     )
+
+    override fun onResume() {
+        super.onResume()
+        val token = adminToken ?: return
+        val sid = adminDeviceSessionId ?: return
+        if (adminSessionCheckRunning) return
+        adminSessionCheckRunning = true
+        io.execute {
+            try {
+                val active = SupabaseApi.isAdminDeviceSessionActive(token, sid)
+                if (active) SupabaseApi.recordAdminDeviceHeartbeat(token, sid)
+                mainHandler.post {
+                    adminSessionCheckRunning = false
+                    if (!active) {
+                        adminToken = null; adminRefreshToken = null; adminDeviceSessionId = null
+                        SupabaseApi.setCurrentAdminDeviceSession(null)
+                        prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").remove("admin_device_session_id").apply()
+                        if (currentTab == "admin") showTab("admin")
+                        Toast.makeText(this@MainActivity, "এই ফোনের অ্যাডমিন সেশন অন্য ডিভাইস থেকে বাতিল হয়েছে।", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (_: Exception) {
+                mainHandler.post { adminSessionCheckRunning = false }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1005,8 +1035,12 @@ class MainActivity : Activity() {
         content.addView(stats, LinearLayout.LayoutParams(-1, dp(102)).apply { bottomMargin = dp(8) })
         val stats2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         adminColorMetric(stats2, "♥", favorites.size.toString(), "মোট পছন্দ", cyan)
-        adminColorMetric(stats2, "◉", "—", "ভিজিটর পরিসংখ্যান", goldAccent)
-        content.addView(stats2, LinearLayout.LayoutParams(-1, dp(102)).apply { bottomMargin = dp(10) })
+        adminColorMetric(stats2, "◉", activeVisitorCount, "লাইভ ভিজিটর", goldAccent)
+        content.addView(stats2, LinearLayout.LayoutParams(-1, dp(102)).apply { bottomMargin = dp(8) })
+        val stats3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        adminColorMetric(stats3, "◷", todayVisitorCount, "আজকের ভিজিটর", cyan)
+        content.addView(stats3, LinearLayout.LayoutParams(-1, dp(96)).apply { bottomMargin = dp(10) })
+        loadDashboardAnalytics()
 
         val chartPanel = adminGlassPanel(green, Color.rgb(5, 17, 14))
         chartPanel.addView(TextView(this).apply {
@@ -1765,6 +1799,27 @@ class MainActivity : Activity() {
         setTypeface(null, Typeface.BOLD)
         setTextColor(Color.rgb(91, 231, 145))
         setPadding(dp(3), dp(14), 0, dp(9))
+    }
+
+
+    private fun loadDashboardAnalytics() {
+        val token = adminToken ?: return
+        if (dashboardAnalyticsLoading || dashboardAnalyticsLoaded) return
+        dashboardAnalyticsLoading = true
+        io.execute {
+            try {
+                val data = SupabaseApi.getAnalytics(token)
+                mainHandler.post {
+                    activeVisitorCount = data.optInt("active_users", 0).toString()
+                    todayVisitorCount = data.optInt("today_visits", 0).toString()
+                    dashboardAnalyticsLoading = false
+                    dashboardAnalyticsLoaded = true
+                    if (currentTab == "admin" && adminView == "dashboard") showTab("admin")
+                }
+            } catch (_: Exception) {
+                mainHandler.post { dashboardAnalyticsLoading = false }
+            }
+        }
     }
 
     private fun loadAnalytics(token: String) {
