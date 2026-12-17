@@ -127,7 +127,7 @@ begin
 exception when others then
     return false;
 end;
-$;
+$$;
 grant execute on function public.is_reality_mirror_admin_device_request_valid() to authenticated;
 
 -- Restrictive policies make device-session revocation enforceable at the database layer.
