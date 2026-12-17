@@ -777,7 +777,7 @@ class MainActivity : Activity() {
         (content.parent as? View)?.setBackgroundColor(Color.BLACK)
         content.setPadding(dp(10), dp(8), dp(10), dp(12))
         if (adminToken == null) {
-            adminManagementPage()
+            adminContentFormPage()
             return
         }
         when (adminView) {
@@ -1271,7 +1271,7 @@ class MainActivity : Activity() {
         val nav = adminGlassPanel(Color.rgb(0, 220, 95), Color.rgb(2, 15, 10))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         adminBottomItem(row, "⌂", "ড্যাশবোর্ড", false) { adminView = "dashboard"; showTab("admin") }
-        adminBottomItem(row, "▤", "ম্যানেজমেন্ট", true) { adminView = "content"; showTab("admin") }
+        adminBottomItem(row, "▤", "ম্যানেজমেন্ট", true) { adminView = "management"; showTab("admin") }
         adminBottomItem(row, "⚙", "সেটিংস", false) { showTab("settings") }
         adminBottomItem(row, "⬡", "সিকিউরিটি", false) { adminView = "content"; showTab("admin") }
         nav.addView(row)
