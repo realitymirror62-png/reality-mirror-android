@@ -391,6 +391,8 @@ class MainActivity : Activity() {
         val brandLogo = ImageView(this).apply {
             setImageResource(R.drawable.reality_mirror_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
+            background = adminRound(Color.WHITE, Color.rgb(225, 225, 225), 15)
+            clipToOutline = true
             contentDescription = "Reality Mirror main app logo"
             isClickable = true
             isFocusable = true
@@ -804,6 +806,8 @@ class MainActivity : Activity() {
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.reality_mirror_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
+            background = adminRound(Color.WHITE, green, 16)
+            clipToOutline = true
             contentDescription = "Reality Mirror app icon"
         }
         brand.addView(logo, LinearLayout.LayoutParams(dp(66), dp(66)))
@@ -822,19 +826,7 @@ class MainActivity : Activity() {
                 setTextColor(Color.rgb(100, 255, 170))
             })
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        brand.addView(TextView(this).apply {
-            text = "⏻"
-            textSize = 25f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setOnClickListener {
-                adminToken = null
-                adminRefreshToken = null
-                adminRefreshChecked = false
-                prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").apply()
-                showTab("admin")
-            }
-        }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        brand.addView(adminLogoutControl(), LinearLayout.LayoutParams(dp(46), dp(46)))
         content.addView(brand)
 
         val hero = adminGlassPanel(green, panel).apply {
@@ -926,21 +918,20 @@ class MainActivity : Activity() {
         val purple = Color.rgb(190, 65, 255)
         val goldAccent = Color.rgb(255, 185, 0)
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), dp(4), dp(12)) }
-        val logo = ImageView(this).apply { setImageResource(R.drawable.reality_mirror_logo); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Reality Mirror app icon" }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.reality_mirror_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = adminRound(Color.WHITE, green, 16)
+            clipToOutline = true
+            contentDescription = "Reality Mirror app icon"
+        }
         header.addView(logo, LinearLayout.LayoutParams(dp(62), dp(62)))
         header.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0)
             addView(TextView(this@MainActivity).apply { text = "Reality Mirror"; textSize = 20f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
             addView(TextView(this@MainActivity).apply { text = "# বাস্তবতার আয়না"; textSize = 12f; setTextColor(green) })
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(TextView(this).apply {
-            text = "⏻"; textSize = 25f; setTextColor(Color.WHITE)
-            setOnClickListener {
-                adminToken = null; adminRefreshToken = null; adminRefreshChecked = false
-                prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").apply()
-                adminView = "dashboard"; showTab("admin")
-            }
-        })
+        header.addView(adminLogoutControl())
         content.addView(header)
         val intro = adminGlassPanel(green, Color.rgb(2, 17, 12)).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         intro.addView(TextView(this).apply {
@@ -990,8 +981,8 @@ class MainActivity : Activity() {
         }
         item.addView(TextView(this).apply {
             text = icon; textSize = 29f; gravity = Gravity.CENTER; setTextColor(accent)
-            background = adminRound(Color.rgb(5, 40, 31), accent, 14)
-        }, LinearLayout.LayoutParams(dp(66), dp(66)))
+            background = adminRound(Color.rgb(5, 40, 31), accent, 19)
+        }, LinearLayout.LayoutParams(dp(76), dp(76)))
         item.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(4), 0)
             addView(TextView(this@MainActivity).apply { text = heading; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
@@ -1224,6 +1215,50 @@ class MainActivity : Activity() {
             setColor(fill); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), stroke)
         }
 
+    private fun adminLogoutControl(): View {
+        val control = FrameLayout(this).apply {
+            background = adminRound(Color.rgb(4, 35, 24), Color.rgb(0, 220, 95), 14)
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Admin logout"
+            setOnClickListener {
+                adminToken = null
+                adminRefreshToken = null
+                adminRefreshChecked = false
+                adminView = "dashboard"
+                prefs.edit().remove("supabase_admin_token")
+                    .remove("supabase_admin_refresh_token").apply()
+                showTab("admin")
+            }
+        }
+        control.addView(object : View(this) {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = Paint.Style.STROKE
+                strokeWidth = dp(2).toFloat()
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                val cx = width / 2f
+                val cy = height / 2f
+                val w = dp(22).toFloat()
+                val h = dp(24).toFloat()
+                val left = cx - w / 2f
+                val top = cy - h / 2f
+                canvas.drawLine(left + w * .55f, top, left + w, top, paint)
+                canvas.drawLine(left + w, top, left + w, top + h, paint)
+                canvas.drawLine(left + w, top + h, left + w * .55f, top + h, paint)
+                canvas.drawLine(left + w * .55f, top, left + w * .55f, top + h, paint)
+                canvas.drawLine(left - w * .15f, cy, left + w * .65f, cy, paint)
+                canvas.drawLine(left + w * .35f, cy - dp(6), left + w * .65f, cy, paint)
+                canvas.drawLine(left + w * .35f, cy + dp(6), left + w * .65f, cy, paint)
+            }
+        }, FrameLayout.LayoutParams(-1, -1))
+        return control
+    }
+
     private fun adminColorMetric(parent: LinearLayout, icon: String, value: String, label: String, accent: Int) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1249,7 +1284,12 @@ class MainActivity : Activity() {
             background = adminRound(Color.rgb(5, 35, 21), accent, 14)
             setOnClickListener { action() }
         }
-        item.addView(TextView(this).apply { text = icon; textSize = 25f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER })
+        item.addView(TextView(this).apply {
+            text = icon; textSize = 25f; setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = adminRound(Color.rgb(4, 55, 31), accent, 15)
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { bottomMargin = dp(4) }
+        })
         item.addView(TextView(this).apply { text = label; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER })
         parent.addView(item, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
     }
@@ -1263,7 +1303,14 @@ class MainActivity : Activity() {
                 else android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             setOnClickListener { action() }
         }
-        item.addView(TextView(this).apply { text = icon; textSize = 23f; setTextColor(if (selected) Color.rgb(0, 255, 110) else Color.WHITE); gravity = Gravity.CENTER })
+        item.addView(TextView(this).apply {
+            text = icon; textSize = 23f
+            setTextColor(if (selected) Color.rgb(0, 255, 110) else Color.WHITE)
+            gravity = Gravity.CENTER
+            background = adminRound(if (selected) Color.rgb(3, 55, 27) else Color.rgb(5, 25, 18),
+                if (selected) Color.rgb(0, 240, 100) else Color.rgb(55, 95, 75), 14)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { bottomMargin = dp(2) }
+        })
         item.addView(TextView(this).apply { text = label; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER })
         parent.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f))
     }
