@@ -11,6 +11,7 @@ This package is based on the project ZIP supplied in this conversation.
 - Adds admin-only analytics display for active devices seen in the last five minutes and today's app sessions.
 - Sends a heartbeat every two minutes while the app process remains alive.
 - Adds a WhatsApp-style green chat/phone icon for the WhatsApp contact card.
+- Adds a green circular APK download button on the home dashboard.
 - Keeps existing local seed captions and app settings.
 
 ## Required Supabase setup
