@@ -181,6 +181,15 @@ begin
         raise exception 'Invalid device session';
     end if;
 
+    -- A revoked session ID can never be reactivated. A fresh password login creates a new UUID.
+    if exists (
+        select 1 from public.admin_device_sessions s
+        where s.session_id = p_session_id
+          and (s.user_id <> auth.uid() or s.is_active = false or s.revoked_at is not null)
+    ) then
+        raise exception 'This device session has already been revoked. Sign in again to create a new session.';
+    end if;
+
     update public.admin_device_sessions
        set is_active = false, revoked_at = now()
      where user_id = auth.uid()
