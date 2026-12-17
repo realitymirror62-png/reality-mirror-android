@@ -79,39 +79,6 @@ create policy "Admins manage Reality Mirror ad settings"
 grant select on public.app_ad_settings to anon, authenticated;
 grant update on public.app_ad_settings to authenticated;
 
--- Restrictive policies make device-session revocation enforceable at the database layer.
--- Non-admin authenticated users are unaffected; Reality Mirror admins need an active session header.
-drop policy if exists "Require active Reality Mirror admin device session" on public.captions;
-create policy "Require active Reality Mirror admin device session"
-    on public.captions as restrictive for all to authenticated
-    using (public.is_reality_mirror_admin_device_request_valid())
-    with check (public.is_reality_mirror_admin_device_request_valid());
-
-drop policy if exists "Require active Reality Mirror admin device session" on public.categories;
-create policy "Require active Reality Mirror admin device session"
-    on public.categories as restrictive for all to authenticated
-    using (public.is_reality_mirror_admin_device_request_valid())
-    with check (public.is_reality_mirror_admin_device_request_valid());
-
-drop policy if exists "Require active Reality Mirror admin device session" on public.app_notices;
-create policy "Require active Reality Mirror admin device session"
-    on public.app_notices as restrictive for all to authenticated
-    using (public.is_reality_mirror_admin_device_request_valid())
-    with check (public.is_reality_mirror_admin_device_request_valid());
-
-drop policy if exists "Require active Reality Mirror admin device session" on public.app_ad_settings;
-create policy "Require active Reality Mirror admin device session"
-    on public.app_ad_settings as restrictive for all to authenticated
-    using (public.is_reality_mirror_admin_device_request_valid())
-    with check (public.is_reality_mirror_admin_device_request_valid());
-
-drop policy if exists "Require active Reality Mirror admin device session for image bucket" on storage.objects;
-create policy "Require active Reality Mirror admin device session for image bucket"
-    on storage.objects as restrictive for all to authenticated
-    using (bucket_id <> 'reality-mirror-images' or public.is_reality_mirror_admin_device_request_valid())
-    with check (bucket_id <> 'reality-mirror-images' or public.is_reality_mirror_admin_device_request_valid());
-
-
 create table if not exists public.admin_device_sessions (
     session_id uuid primary key,
     user_id uuid not null references auth.users(id) on delete cascade,
@@ -160,7 +127,40 @@ begin
 exception when others then
     return false;
 end;
-$$;
+$;
+
+-- Restrictive policies make device-session revocation enforceable at the database layer.
+-- Non-admin authenticated users are unaffected; Reality Mirror admins need an active session header.
+drop policy if exists "Require active Reality Mirror admin device session" on public.captions;
+create policy "Require active Reality Mirror admin device session"
+    on public.captions as restrictive for all to authenticated
+    using (public.is_reality_mirror_admin_device_request_valid())
+    with check (public.is_reality_mirror_admin_device_request_valid());
+
+drop policy if exists "Require active Reality Mirror admin device session" on public.categories;
+create policy "Require active Reality Mirror admin device session"
+    on public.categories as restrictive for all to authenticated
+    using (public.is_reality_mirror_admin_device_request_valid())
+    with check (public.is_reality_mirror_admin_device_request_valid());
+
+drop policy if exists "Require active Reality Mirror admin device session" on public.app_notices;
+create policy "Require active Reality Mirror admin device session"
+    on public.app_notices as restrictive for all to authenticated
+    using (public.is_reality_mirror_admin_device_request_valid())
+    with check (public.is_reality_mirror_admin_device_request_valid());
+
+drop policy if exists "Require active Reality Mirror admin device session" on public.app_ad_settings;
+create policy "Require active Reality Mirror admin device session"
+    on public.app_ad_settings as restrictive for all to authenticated
+    using (public.is_reality_mirror_admin_device_request_valid())
+    with check (public.is_reality_mirror_admin_device_request_valid());
+
+drop policy if exists "Require active Reality Mirror admin device session for image bucket" on storage.objects;
+create policy "Require active Reality Mirror admin device session for image bucket"
+    on storage.objects as restrictive for all to authenticated
+    using (bucket_id <> 'reality-mirror-images' or public.is_reality_mirror_admin_device_request_valid())
+    with check (bucket_id <> 'reality-mirror-images' or public.is_reality_mirror_admin_device_request_valid());
+
 
 create or replace function public.register_admin_device_session(
     p_session_id uuid,
