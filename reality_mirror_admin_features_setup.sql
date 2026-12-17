@@ -79,6 +79,39 @@ create policy "Admins manage Reality Mirror ad settings"
 grant select on public.app_ad_settings to anon, authenticated;
 grant update on public.app_ad_settings to authenticated;
 
+-- Restrictive policies make device-session revocation enforceable at the database layer.
+-- Non-admin authenticated users are unaffected; Reality Mirror admins need an active session header.
+drop policy if exists "Require active Reality Mirror admin device session" on public.captions;
+create policy "Require active Reality Mirror admin device session"
+    on public.captions as restrictive for all to authenticated
+    using (public.is_reality_mirror_admin_device_request_valid())
+    with check (public.is_reality_mirror_admin_device_request_valid());
+
+drop policy if exists "Require active Reality Mirror admin device session" on public.categories;
+create policy "Require active Reality Mirror admin device session"
+    on public.categories as restrictive for all to authenticated
+    using (public.is_reality_mirror_admin_device_request_valid())
+    with check (public.is_reality_mirror_admin_device_request_valid());
+
+drop policy if exists "Require active Reality Mirror admin device session" on public.app_notices;
+create policy "Require active Reality Mirror admin device session"
+    on public.app_notices as restrictive for all to authenticated
+    using (public.is_reality_mirror_admin_device_request_valid())
+    with check (public.is_reality_mirror_admin_device_request_valid());
+
+drop policy if exists "Require active Reality Mirror admin device session" on public.app_ad_settings;
+create policy "Require active Reality Mirror admin device session"
+    on public.app_ad_settings as restrictive for all to authenticated
+    using (public.is_reality_mirror_admin_device_request_valid())
+    with check (public.is_reality_mirror_admin_device_request_valid());
+
+drop policy if exists "Require active Reality Mirror admin device session for image bucket" on storage.objects;
+create policy "Require active Reality Mirror admin device session for image bucket"
+    on storage.objects as restrictive for all to authenticated
+    using (bucket_id <> 'reality-mirror-images' or public.is_reality_mirror_admin_device_request_valid())
+    with check (bucket_id <> 'reality-mirror-images' or public.is_reality_mirror_admin_device_request_valid());
+
+
 create table if not exists public.admin_device_sessions (
     session_id uuid primary key,
     user_id uuid not null references auth.users(id) on delete cascade,
@@ -95,6 +128,39 @@ create index if not exists admin_device_sessions_user_active_idx
 
 alter table public.admin_device_sessions enable row level security;
 revoke all on public.admin_device_sessions from anon, authenticated;
+
+-- Server-side request gate: authenticated admin requests must carry the active device-session ID.
+-- The Android app sends this header on protected PostgREST and Storage requests.
+create or replace function public.is_reality_mirror_admin_device_request_valid()
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+    request_session_id text;
+begin
+    if not public.is_reality_mirror_admin() then
+        return true;
+    end if;
+    request_session_id := nullif(
+        coalesce(current_setting('request.headers', true), '{}')::jsonb ->> 'x-admin-device-session-id',
+        ''
+    );
+    if request_session_id is null then
+        return false;
+    end if;
+    return exists (
+        select 1 from public.admin_device_sessions s
+        where s.session_id::text = request_session_id
+          and s.user_id = auth.uid()
+          and s.is_active = true
+          and s.revoked_at is null
+    );
+exception when others then
+    return false;
+end;
+$;
 
 create or replace function public.register_admin_device_session(
     p_session_id uuid,
@@ -220,8 +286,8 @@ declare
     dhaka_midnight timestamptz;
     result jsonb;
 begin
-    if not public.is_reality_mirror_admin() then
-        raise exception 'Admin access required';
+    if not public.is_reality_mirror_admin_device_request_valid() then
+        raise exception 'Admin access required or device session revoked';
     end if;
 
     dhaka_midnight :=
