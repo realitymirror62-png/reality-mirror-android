@@ -2,6 +2,32 @@
 -- Run once in Supabase Dashboard > SQL Editor after reviewing the project backup.
 -- Does not delete or modify existing captions/categories.
 
+-- Visitor tracking used by the admin dashboard.
+create table if not exists public.app_analytics_sessions (
+    session_id uuid primary key,
+    device_id text not null,
+    created_at timestamptz not null default now(),
+    last_seen timestamptz not null default now()
+);
+create index if not exists app_analytics_sessions_last_seen_idx on public.app_analytics_sessions (last_seen);
+create index if not exists app_analytics_sessions_created_at_idx on public.app_analytics_sessions (created_at);
+alter table public.app_analytics_sessions enable row level security;
+revoke all on public.app_analytics_sessions from anon, authenticated;
+
+create or replace function public.record_app_analytics_session(p_session_id uuid, p_device_id text)
+returns void language plpgsql security definer set search_path = public as $
+begin
+    if p_session_id is null or p_device_id is null
+       or length(trim(p_device_id)) < 8 or length(p_device_id) > 100 then
+        raise exception 'Invalid analytics session';
+    end if;
+    insert into public.app_analytics_sessions(session_id, device_id, created_at, last_seen)
+    values (p_session_id, p_device_id, now(), now())
+    on conflict (session_id) do update set last_seen = now(), device_id = excluded.device_id;
+end;
+$;
+grant execute on function public.record_app_analytics_session(uuid, text) to anon, authenticated;
+
 create table if not exists public.app_notices (
     id uuid primary key default gen_random_uuid(),
     title text not null check (length(trim(title)) between 1 and 140),
@@ -25,6 +51,8 @@ create policy "Admins manage Reality Mirror notices"
     on public.app_notices for all to authenticated
     using (public.is_reality_mirror_admin())
     with check (public.is_reality_mirror_admin());
+grant select on public.app_notices to anon, authenticated;
+grant insert, update, delete on public.app_notices to authenticated;
 
 create table if not exists public.app_ad_settings (
     id integer primary key check (id = 1),
@@ -48,6 +76,8 @@ create policy "Admins manage Reality Mirror ad settings"
     on public.app_ad_settings for all to authenticated
     using (public.is_reality_mirror_admin())
     with check (public.is_reality_mirror_admin());
+grant select on public.app_ad_settings to anon, authenticated;
+grant update on public.app_ad_settings to authenticated;
 
 create table if not exists public.admin_device_sessions (
     session_id uuid primary key,
