@@ -1503,8 +1503,16 @@ class MainActivity : Activity() {
                     val newAccess = session.getString("access_token")
                     val newRefresh = session.optString("refresh_token", savedRefreshToken)
                     var sid = adminDeviceSessionId
-                    if (sid.isNullOrBlank()) sid = UUID.randomUUID().toString()
-                    SupabaseApi.registerAdminDeviceSession(newAccess, sid, deviceId, Build.MODEL ?: "Android")
+                    if (sid.isNullOrBlank()) {
+                        sid = UUID.randomUUID().toString()
+                        SupabaseApi.registerAdminDeviceSession(newAccess, sid, deviceId, Build.MODEL ?: "Android")
+                    } else {
+                        if (!SupabaseApi.isAdminDeviceSessionActive(newAccess, sid)) {
+                            throw IllegalStateException("এই ডিভাইসের অ্যাডমিন সেশন বাতিল হয়েছে। নতুন ফোনে লগইন করা হয়েছে।")
+                        }
+                        SupabaseApi.setCurrentAdminDeviceSession(sid)
+                        SupabaseApi.recordAdminDeviceHeartbeat(newAccess, sid)
+                    }
                     prefs.edit()
                         .putString("supabase_admin_token", newAccess)
                         .putString("supabase_admin_refresh_token", newRefresh)
