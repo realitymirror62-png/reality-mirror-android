@@ -1347,10 +1347,7 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "🚪 এই ফোন থেকে লগআউট"; styleAdminButton(this)
             setOnClickListener {
-                adminToken = null; adminRefreshToken = null; adminDeviceSessionId = null
-                SupabaseApi.setCurrentAdminDeviceSession(null)
-                prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").remove("admin_device_session_id").apply()
-                adminView = "dashboard"; showTab("admin")
+                logoutAdmin()
             }
         })
     }
@@ -1589,11 +1586,7 @@ class MainActivity : Activity() {
         actionCard("📊", s("লাইভ অ্যাপ অ্যানালিটিক্স", "Live app analytics")) { loadAnalytics(token) }
         actionCard("🔄", s("অনলাইন ক্যাপশন রিফ্রেশ করুন", "Refresh online captions")) { refreshOnlineCaptions() }
         actionCard("🚪", s("অ্যাডমিন লগআউট", "Admin sign out")) {
-            adminToken = null
-            adminRefreshToken = null
-            adminRefreshChecked = false
-            prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").apply()
-            showTab("admin")
+            logoutAdmin()
         }
     }
 
@@ -1612,6 +1605,24 @@ class MainActivity : Activity() {
             setColor(fill); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), stroke)
         }
 
+    private fun logoutAdmin() {
+        val token = adminToken
+        val sid = adminDeviceSessionId
+        if (!token.isNullOrBlank() && !sid.isNullOrBlank()) {
+            io.execute { try { SupabaseApi.revokeAdminDeviceSession(token, sid) } catch (_: Exception) {} }
+        }
+        adminToken = null
+        adminRefreshToken = null
+        adminDeviceSessionId = null
+        adminRefreshChecked = false
+        SupabaseApi.setCurrentAdminDeviceSession(null)
+        prefs.edit().remove("supabase_admin_token")
+            .remove("supabase_admin_refresh_token")
+            .remove("admin_device_session_id").apply()
+        adminView = "dashboard"
+        showTab("admin")
+    }
+
     private fun adminLogoutControl(): View {
         val control = FrameLayout(this).apply {
             background = adminRound(Color.rgb(4, 35, 24), Color.rgb(0, 220, 95), 14)
@@ -1619,13 +1630,7 @@ class MainActivity : Activity() {
             isFocusable = true
             contentDescription = "Admin logout"
             setOnClickListener {
-                adminToken = null
-                adminRefreshToken = null
-                adminRefreshChecked = false
-                adminView = "dashboard"
-                prefs.edit().remove("supabase_admin_token")
-                    .remove("supabase_admin_refresh_token").apply()
-                showTab("admin")
+                logoutAdmin()
             }
         }
         control.addView(object : View(this) {
