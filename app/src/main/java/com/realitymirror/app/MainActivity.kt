@@ -32,6 +32,10 @@ import android.os.Looper
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 import java.util.concurrent.Executors
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.MobileAds
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -102,6 +106,9 @@ class MainActivity : Activity() {
     private var appDownloadButton: View? = null
     private var websiteView: WebView? = null
     private var websiteReturnTab = "home"
+    private var bannerAdView: AdView? = null
+    private var adContainer: FrameLayout? = null
+    @Volatile private var adsInitialized = false
     private val whatsappPulse = object : Runnable {
         override fun run() {
             val target = whatsappButton
@@ -400,6 +407,37 @@ class MainActivity : Activity() {
     private val gold = Color.rgb(201, 154, 59)
     private fun s(bn: String, en: String) = if (english) en else bn
 
+    private fun initializeAds() {
+        if (adsInitialized) {
+            loadBannerAd()
+            return
+        }
+        Thread {
+            try {
+                MobileAds.initialize(applicationContext) {
+                    adsInitialized = true
+                    mainHandler.post { loadBannerAd() }
+                }
+            } catch (_: Exception) {
+                // Ads must never prevent the app itself from opening.
+            }
+        }.start()
+    }
+
+    private fun loadBannerAd() {
+        val container = adContainer ?: return
+        if (!adsInitialized || isFinishing || currentTab == "admin") return
+        if (bannerAdView?.parent === container) return
+        bannerAdView?.destroy()
+        val adView = AdView(this)
+        adView.adUnitId = "ca-app-pub-3940256099942544/9214589741" // Google test banner; replace only after release review.
+        adView.setAdSize(AdSize.BANNER)
+        bannerAdView = adView
+        container.removeAllViews()
+        container.addView(adView, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        adView.loadAd(AdRequest.Builder().build())
+    }
+
     private fun buildShell() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg()) }
         val top = LinearLayout(this).apply {
@@ -452,7 +490,15 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, dp(58), 1f))
         }
         mainNav = nav
-        root.addView(top); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); root.addView(nav)
+        val ads = FrameLayout(this).apply {
+            setBackgroundColor(bg())
+            visibility = if (currentTab == "admin") View.GONE else View.VISIBLE
+        }
+        adContainer = ads
+        root.addView(top)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(ads, LinearLayout.LayoutParams(-1, -2))
+        root.addView(nav)
         val screen = FrameLayout(this).apply { setBackgroundColor(bg()) }
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
         val whatsappIcon = ImageView(this).apply {
@@ -535,6 +581,7 @@ class MainActivity : Activity() {
         appScreen = screen
         connectionOverlay = null
         setContentView(screen)
+        initializeAds()
         if (!hasNetwork()) {
             internetConnected = false
             hideConnectionOverlay()
@@ -551,6 +598,8 @@ class MainActivity : Activity() {
 
     private fun showTab(tab: String) {
         currentTab = tab
+        adContainer?.visibility = if (tab == "admin") View.GONE else View.VISIBLE
+        if (tab != "admin") loadBannerAd()
         appDownloadButton?.visibility = if (tab == "home") View.VISIBLE else View.GONE
         mainNav?.visibility = if (tab == "admin") View.GONE else View.VISIBLE
         showingAnalytics = false
