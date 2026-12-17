@@ -1873,6 +1873,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        bannerAdView?.destroy()
+        bannerAdView = null
         websiteView?.stopLoading()
         websiteView?.destroy()
         websiteView = null
