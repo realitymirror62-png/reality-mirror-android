@@ -1524,8 +1524,14 @@ class MainActivity : Activity() {
                         adminDeviceSessionId = sid
                         SupabaseApi.setCurrentAdminDeviceSession(sid)
                     }
-                } catch (_: Exception) {
-                    // Keep the current access token; a temporary network issue must not sign the admin out.
+                } catch (e: Exception) {
+                    if (e.message?.contains("সেশন বাতিল হয়েছে") == true) {
+                        mainHandler.post {
+                            logoutAdmin()
+                            Toast.makeText(this@MainActivity, "অন্য ফোনে লগইন হওয়ায় এই ফোনের অ্যাডমিন সেশন বন্ধ হয়েছে।", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    // Temporary network errors do not sign the admin out.
                 }
             }
         }
