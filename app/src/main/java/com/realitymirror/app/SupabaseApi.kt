@@ -204,7 +204,7 @@ object SupabaseApi {
         requireActiveAdminDeviceSession(token)
         require(title.isNotBlank() && message.isNotBlank()) { "নোটিশের শিরোনাম ও বার্তা লিখুন" }
         val body = JSONObject().put("title", title.trim()).put("message", message.trim())
-            .put("is_active", active).put("updated_at", "now()")
+            .put("is_active", active)
         request("/rest/v1/app_notices?id=eq.$id", "PATCH", body, token, "return=minimal")
     }
 
@@ -227,7 +227,6 @@ object SupabaseApi {
         }
         val body = JSONObject().put("id", 1).put("banner_enabled", enabled)
             .put("banner_unit_id", unitId.ifBlank { "ca-app-pub-3940256099942544/9214589741" })
-            .put("updated_at", "now()")
         request("/rest/v1/app_ad_settings?id=eq.1", "PATCH", body, token, "return=minimal")
     }
 
