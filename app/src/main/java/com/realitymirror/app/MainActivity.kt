@@ -184,12 +184,48 @@ class MainActivity : Activity() {
         if (!isFinishing) setInternetConnected(hasNetwork())
     }
 
-    // Offline status must never cover the admin UI. Keep existing content visible.
+    private val slowNetworkOverlay = Runnable {
+        if (loading && hasNetwork()) showConnectionOverlay()
+    }
+
     private fun showConnectionOverlay() {
-        hideConnectionOverlay()
+        val screen = appScreen ?: return
+        if (connectionOverlay != null) return
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(218, 0, 0, 0))
+            isClickable = true
+            isFocusable = true
+        }
+        val center = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.reality_mirror_logo)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+            clipToOutline = true
+            elevation = dp(8).toFloat()
+        }
+        center.addView(ringedIcon(dp(176), logo), LinearLayout.LayoutParams(dp(176), dp(176)))
+        center.addView(TextView(this).apply {
+            text = if (hasNetwork()) "নেটওয়ার্ক ধীর, অপেক্ষা করুন..." else "ইন্টারনেট সংযোগের অপেক্ষায়..."
+            gravity = Gravity.CENTER
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(18), dp(12), 0)
+        })
+        overlay.addView(center, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        screen.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        connectionOverlay = overlay
     }
 
     private fun hideConnectionOverlay() {
+        mainHandler.removeCallbacks(slowNetworkOverlay)
         val overlay = connectionOverlay ?: return
         (overlay.parent as? ViewGroup)?.removeView(overlay)
         connectionOverlay = null
@@ -313,6 +349,8 @@ class MainActivity : Activity() {
         if (loading) return
         loading = true
         if (!::content.isInitialized) return
+        mainHandler.removeCallbacks(slowNetworkOverlay)
+        mainHandler.postDelayed(slowNetworkOverlay, 1800L)
         io.execute {
             try {
                 val remote = SupabaseApi.getCaptions()
@@ -320,12 +358,14 @@ class MainActivity : Activity() {
                     captions.clear()
                     captions.addAll(remote)
                     loading = false
+                    hideConnectionOverlay()
                     if (!showingAnalytics) showTab(currentTab)
                     Toast.makeText(this@MainActivity, "অনলাইন ক্যাপশন আপডেট হয়েছে", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 mainHandler.post {
                     loading = false
+                    hideConnectionOverlay()
                     if (captions.isEmpty()) showLoading()
                     else showTab(currentTab)
                     Toast.makeText(this@MainActivity, "লোড হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।", Toast.LENGTH_LONG).show()
@@ -427,8 +467,8 @@ class MainActivity : Activity() {
             setOnClickListener { openWhatsApp() }
         }
         whatsappButton = whatsapp
-        screen.addView(whatsapp, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.BOTTOM or Gravity.END).apply {
-            setMargins(0, 0, dp(16), dp(74))
+        screen.addView(whatsapp, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(18), dp(82))
         })
         // Allow the WhatsApp floating button to be dragged anywhere within the app screen.
         var dragDownX = 0f
