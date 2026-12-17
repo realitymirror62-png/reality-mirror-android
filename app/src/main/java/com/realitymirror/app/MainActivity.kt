@@ -108,6 +108,11 @@ class MainActivity : Activity() {
     private var websiteReturnTab = "home"
     private var bannerAdView: AdView? = null
     private var adContainer: FrameLayout? = null
+    private var adminDeviceSessionId: String? = null
+    private var activeNotices = JSONArray()
+    @Volatile private var remoteAdsEnabled = true
+    @Volatile private var remoteBannerUnitId = "ca-app-pub-3940256099942544/9214589741"
+    @Volatile private var adminSessionCheckRunning = false
     @Volatile private var adsInitialized = false
     private val whatsappPulse = object : Runnable {
         override fun run() {
@@ -156,6 +161,8 @@ class MainActivity : Activity() {
         favorites.addAll(prefs.getStringSet("favorites", emptySet()) ?: emptySet())
         adminToken = prefs.getString("supabase_admin_token", null)
         adminRefreshToken = prefs.getString("supabase_admin_refresh_token", null)
+        adminDeviceSessionId = prefs.getString("admin_device_session_id", null)
+        SupabaseApi.setCurrentAdminDeviceSession(adminDeviceSessionId)
         deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown-device"
         loadCaptions()
         buildShell()
@@ -163,6 +170,7 @@ class MainActivity : Activity() {
         registerNetworkListener()
         mainHandler.post(heartbeat)
         refreshOnlineCaptions()
+        refreshPublicModules()
     }
 
     private fun hasNetwork(): Boolean {
@@ -426,11 +434,17 @@ class MainActivity : Activity() {
 
     private fun loadBannerAd() {
         val container = adContainer ?: return
+        if (!remoteAdsEnabled) {
+            bannerAdView?.destroy()
+            bannerAdView = null
+            container.removeAllViews()
+            return
+        }
         if (!adsInitialized || isFinishing || currentTab == "admin") return
         if (bannerAdView?.parent === container) return
         bannerAdView?.destroy()
         val adView = AdView(this)
-        adView.adUnitId = "ca-app-pub-3940256099942544/9214589741" // Google test banner; replace only after release review.
+        adView.adUnitId = remoteBannerUnitId
         adView.setAdSize(AdSize.BANNER)
         bannerAdView = adView
         container.removeAllViews()
@@ -725,6 +739,24 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, dp(4)))
         }
         content.addView(panel)
+        if (activeNotices.length() > 0) {
+            val notice = activeNotices.optJSONObject(0)
+            if (notice != null) {
+                val noticeCard = card()
+                noticeCard.addView(TextView(this).apply {
+                    text = "📢  " + s("সর্বশেষ নোটিশ", "Latest notice")
+                    textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(dashboardAccent())
+                })
+                noticeCard.addView(TextView(this).apply {
+                    text = notice.optString("title"); textSize = 16f
+                    setTypeface(null, Typeface.BOLD); setTextColor(ink()); setPadding(0, dp(6), 0, dp(3))
+                })
+                noticeCard.addView(TextView(this).apply {
+                    text = notice.optString("message"); textSize = 13f; setTextColor(muted())
+                })
+                content.addView(noticeCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            }
+        }
 
         section("🌟 " + s("জনপ্রিয় ক্যাপশন", "Featured captions"))
         captions.take(3).forEach { captionCard(it) }
@@ -894,7 +926,10 @@ class MainActivity : Activity() {
             return
         }
         when (adminView) {
-            "management", "security" -> { adminManagementPage(); addAdminBottomNav() }
+            "management" -> { adminManagementPage(); addAdminBottomNav() }
+            "security" -> { adminSecurityPage(); addAdminBottomNav() }
+            "notices" -> { adminNoticesPage(); addAdminBottomNav() }
+            "ads" -> { adminAdsPage(); addAdminBottomNav() }
             "content" -> { adminContentFormPage(); addAdminBottomNav() }
             "analytics" -> loadAnalytics(adminToken!!)
             else -> adminDashboardScreen()
@@ -1002,7 +1037,7 @@ class MainActivity : Activity() {
         val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         adminQuickAction(quickRow, "＋", "নতুন\nক্যাপশন", green) { adminView = "content"; showTab("admin") }
         adminQuickAction(quickRow, "▣", "ছবি\nআপলোড", purple) { adminView = "content"; showTab("admin") }
-        adminQuickAction(quickRow, "♢", "নোটিশ\nযোগ", cyan) { Toast.makeText(this, "নোটিশ ম্যানেজমেন্ট এখনো সংযুক্ত হয়নি", Toast.LENGTH_SHORT).show() }
+        adminQuickAction(quickRow, "♢", "নোটিশ\nযোগ", cyan) { adminView = "notices"; showTab("admin") }
         adminQuickAction(quickRow, "▦", "নতুন\nক্যাটাগরি", goldAccent) { adminView = "content"; showTab("admin") }
         quick.addView(quickRow, LinearLayout.LayoutParams(-1, dp(92)).apply { topMargin = dp(10) })
         content.addView(quick, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
@@ -1059,10 +1094,11 @@ class MainActivity : Activity() {
         adminManagementCard("▣", "ক্যাপশন ম্যানেজমেন্ট", "ক্যাপশন যোগ, সম্পাদনা ও মুছে ফেলুন", "মোট: ${captions.size}", purple) { adminView = "content"; showTab("admin") }
         adminManagementCard("▦", "ক্যাটাগরি ম্যানেজমেন্ট", "নতুন ক্যাটাগরি তৈরি ও পরিচালনা করুন", "মোট: ${captions.map { it.category }.distinct().size}", cyan) { adminView = "content"; showTab("admin") }
         adminManagementCard("▧", "ছবি ম্যানেজমেন্ট", "ছবি আপলোড ও ক্যাপশনে যুক্ত করুন", "JPG · PNG · WEBP", cyan) { adminView = "content"; showTab("admin") }
-        adminManagementCard("♟", "ব্যবহারকারী ম্যানেজমেন্ট", "ব্যবহারকারীর তথ্য ও নিয়ন্ত্রণ", "মডিউল সংযুক্ত নয়", green) { Toast.makeText(this, "ব্যবহারকারী ম্যানেজমেন্টের ব্যাকএন্ড এখনো যুক্ত করা হয়নি", Toast.LENGTH_LONG).show() }
-        adminManagementCard("⚑", "নোটিশ ও বিজ্ঞাপন", "নোটিশ প্রকাশ ও বিজ্ঞাপন নিয়ন্ত্রণ", "মডিউল সংযুক্ত নয়", purple) { Toast.makeText(this, "নোটিশ ও বিজ্ঞাপন মডিউল এখনো যুক্ত করা হয়নি", Toast.LENGTH_LONG).show() }
+        adminManagementCard("♟", "ব্যবহারকারী ম্যানেজমেন্ট", "ব্যবহারকারীর তথ্য ও নিয়ন্ত্রণ", "আলাদা মডিউল প্রয়োজন", green) { Toast.makeText(this, "ব্যবহারকারী অ্যাকাউন্ট ম্যানেজমেন্ট এই আপডেটের আওতায় নেই", Toast.LENGTH_LONG).show() }
+        adminManagementCard("⚑", "নোটিশ ম্যানেজমেন্ট", "নোটিশ প্রকাশ, সম্পাদনা ও মুছে ফেলুন", "সার্ভার সংযুক্ত", purple) { adminView = "notices"; showTab("admin") }
+        adminManagementCard("▣", "বিজ্ঞাপন নিয়ন্ত্রণ", "ব্যানার বিজ্ঞাপন চালু/বন্ধ ও Unit ID", "AdMob নিয়ন্ত্রণ", goldAccent) { adminView = "ads"; showTab("admin") }
         adminManagementCard("▥", "অ্যানালিটিক্স ও রিপোর্ট", "অ্যাপের পরিসংখ্যান ও রিপোর্ট দেখুন", "লাইভ অ্যাপ অ্যানালিটিক্স", cyan) { adminView = "analytics"; showTab("admin") }
-        adminManagementCard("⬡", "নিরাপত্তা ও সেশন", "অ্যাডমিন সেশন ও নিরাপত্তা সেটিংস", "লগআউট ও সেশন নিয়ন্ত্রণ", goldAccent) { adminView = "security"; showTab("admin") }
+        adminManagementCard("⬡", "নিরাপত্তা ও সেশন", "অন্য ফোনে লগইন হলে আগের ফোনের অ্যাডমিন সেশন বাতিল", "একটি সক্রিয় ফোন", goldAccent) { adminView = "security"; showTab("admin") }
         if (adminView == "security") {
             val security = adminGlassPanel(goldAccent, Color.rgb(8, 18, 13))
             security.addView(TextView(this).apply { text = "নিরাপত্তা ও সেশন"; textSize = 17f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
@@ -1077,6 +1113,212 @@ class MainActivity : Activity() {
             })
             content.addView(security, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         }
+    }
+
+
+    private fun refreshPublicModules() {
+        io.execute {
+            try {
+                val notices = SupabaseApi.getActiveNotices()
+                val adSettings = SupabaseApi.getAdSettings()
+                mainHandler.post {
+                    activeNotices = notices
+                    remoteAdsEnabled = adSettings.optBoolean("banner_enabled", true)
+                    remoteBannerUnitId = adSettings.optString("banner_unit_id")
+                        .takeIf { it.matches(Regex("ca-app-pub-[0-9]+/[0-9]+")) }
+                        ?: "ca-app-pub-3940256099942544/9214589741"
+                    loadBannerAd()
+                    if (currentTab == "home") showTab("home")
+                }
+            } catch (_: Exception) {
+                // Existing app remains usable if optional Supabase modules are not installed yet.
+            }
+        }
+    }
+
+    private fun adminNoticesPage() {
+        val token = adminToken ?: return
+        content.addView(TextView(this).apply {
+            text = "📢  নোটিশ ম্যানেজমেন্ট"; textSize = 20f
+            setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding(0, 0, 0, dp(12))
+        })
+        val heading = EditText(this).apply { hint = "নোটিশের শিরোনাম"; styleAdminInput(this) }
+        val message = EditText(this).apply { hint = "নোটিশের বিস্তারিত বার্তা"; minLines = 3; styleAdminInput(this) }
+        content.addView(heading, adminFieldParams())
+        content.addView(message, adminFieldParams(minHeight = dp(110)))
+        content.addView(Button(this).apply {
+            text = "＋ নতুন নোটিশ প্রকাশ"; styleAdminButton(this)
+            setOnClickListener {
+                val h = heading.text.toString().trim()
+                val m = message.text.toString().trim()
+                if (h.isBlank() || m.isBlank()) { Toast.makeText(this@MainActivity, "শিরোনাম ও বার্তা লিখুন", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                isEnabled = false
+                io.execute {
+                    try {
+                        SupabaseApi.createNotice(token, h, m)
+                        val list = SupabaseApi.getAdminNotices(token)
+                        mainHandler.post { isEnabled = true; heading.setText(""); message.setText(""); Toast.makeText(this@MainActivity, "নোটিশ প্রকাশ হয়েছে", Toast.LENGTH_SHORT).show(); renderNoticeList(list) }
+                    } catch (e: Exception) {
+                        mainHandler.post { isEnabled = true; Toast.makeText(this@MainActivity, "নোটিশ প্রকাশ হয়নি: ${e.message}", Toast.LENGTH_LONG).show() }
+                    }
+                }
+            }
+        })
+        val listHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(listHolder)
+        io.execute {
+            try {
+                val list = SupabaseApi.getAdminNotices(token)
+                mainHandler.post { renderNoticeList(list, listHolder) }
+            } catch (e: Exception) {
+                mainHandler.post { listHolder.addView(TextView(this).apply { text = "নোটিশ লোড হয়নি: ${e.message}"; setTextColor(Color.LTGRAY) }) }
+            }
+        }
+    }
+
+    private fun renderNoticeList(list: JSONArray, holder: LinearLayout? = null) {
+        val target = holder ?: (content.getChildAt(content.childCount - 1) as? LinearLayout) ?: return
+        target.removeAllViews()
+        if (list.length() == 0) {
+            target.addView(TextView(this).apply { text = "এখনো কোনো নোটিশ নেই।"; setTextColor(Color.LTGRAY); setPadding(0, dp(12), 0, dp(12)) })
+            return
+        }
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            val id = item.optString("id")
+            val titleText = item.optString("title")
+            val messageText = item.optString("message")
+            val active = item.optBoolean("is_active", true)
+            val panel = adminGlassPanel(Color.rgb(0, 220, 100), Color.rgb(5, 18, 13))
+            panel.addView(TextView(this).apply { text = titleText; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+            panel.addView(TextView(this).apply { text = messageText; textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0, dp(5), 0, dp(7)) })
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(Button(this).apply {
+                text = if (active) "বন্ধ করুন" else "প্রকাশ করুন"; styleAdminButton(this, outlined = true)
+                setOnClickListener { editNoticeDialog(id, titleText, messageText, !active) }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            row.addView(Button(this).apply {
+                text = "সম্পাদনা"; styleAdminButton(this, outlined = true)
+                setOnClickListener { editNoticeDialog(id, titleText, messageText, active) }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            row.addView(Button(this).apply {
+                text = "মুছুন"; styleAdminButton(this, outlined = true)
+                setOnClickListener {
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("নোটিশ মুছবেন?")
+                        .setMessage("এই নোটিশটি স্থায়ীভাবে মুছে যাবে।")
+                        .setNegativeButton("না", null)
+                        .setPositiveButton("মুছুন") { _, _ ->
+                            io.execute {
+                                try {
+                                    val current = adminToken ?: return@execute
+                                    SupabaseApi.deleteNotice(current, id)
+                                    val fresh = SupabaseApi.getAdminNotices(current)
+                                    mainHandler.post { renderNoticeList(fresh, target); Toast.makeText(this@MainActivity, "নোটিশ মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show() }
+                                } catch (e: Exception) { mainHandler.post { Toast.makeText(this@MainActivity, "মুছতে সমস্যা: ${e.message}", Toast.LENGTH_LONG).show() } }
+                            }
+                        }.show()
+                }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            panel.addView(row)
+            target.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        }
+    }
+
+    private fun editNoticeDialog(id: String, oldTitle: String, oldMessage: String, active: Boolean) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), 0) }
+        val h = EditText(this).apply { setText(oldTitle); hint = "শিরোনাম" }
+        val m = EditText(this).apply { setText(oldMessage); hint = "বার্তা"; minLines = 3 }
+        box.addView(h); box.addView(m)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("নোটিশ সম্পাদনা")
+            .setView(box)
+            .setNegativeButton("বাতিল", null)
+            .setPositiveButton("সংরক্ষণ") { _, _ ->
+                io.execute {
+                    try {
+                        val current = adminToken ?: return@execute
+                        SupabaseApi.updateNotice(current, id, h.text.toString(), m.text.toString(), active)
+                        val fresh = SupabaseApi.getAdminNotices(current)
+                        mainHandler.post { renderNoticeList(fresh); Toast.makeText(this@MainActivity, "নোটিশ আপডেট হয়েছে", Toast.LENGTH_SHORT).show() }
+                    } catch (e: Exception) { mainHandler.post { Toast.makeText(this@MainActivity, "আপডেট হয়নি: ${e.message}", Toast.LENGTH_LONG).show() } }
+                }
+            }.show()
+    }
+
+    private fun adminAdsPage() {
+        val token = adminToken ?: return
+        content.addView(TextView(this).apply {
+            text = "▣  বিজ্ঞাপন নিয়ন্ত্রণ"; textSize = 20f
+            setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding(0, 0, 0, dp(12))
+        })
+        val enabled = CheckBox(this).apply {
+            text = "অ্যাপে ব্যানার বিজ্ঞাপন চালু রাখুন"
+            setTextColor(Color.WHITE); buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 238, 105))
+            isChecked = remoteAdsEnabled
+        }
+        val unit = EditText(this).apply { hint = "AdMob Banner Unit ID"; setText(remoteBannerUnitId); styleAdminInput(this) }
+        content.addView(enabled, adminFieldParams())
+        content.addView(unit, adminFieldParams())
+        content.addView(TextView(this).apply {
+            text = "পরীক্ষার সময় Google Test Ad Unit ব্যবহার করাই নিরাপদ। নিজের বিজ্ঞাপনে নিজে ক্লিক করবেন না।"
+            textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0, 0, 0, dp(12))
+        })
+        content.addView(Button(this).apply {
+            text = "সংরক্ষণ করুন"; styleAdminButton(this)
+            setOnClickListener {
+                isEnabled = false
+                io.execute {
+                    try {
+                        val current = adminToken ?: return@execute
+                        val newUnit = unit.text.toString().trim().ifBlank { "ca-app-pub-3940256099942544/9214589741" }
+                        SupabaseApi.updateAdSettings(current, enabled.isChecked, newUnit)
+                        mainHandler.post {
+                            isEnabled = true
+                            remoteAdsEnabled = enabled.isChecked
+                            remoteBannerUnitId = newUnit
+                            Toast.makeText(this@MainActivity, "বিজ্ঞাপন সেটিংস সংরক্ষিত হয়েছে", Toast.LENGTH_SHORT).show()
+                            loadBannerAd()
+                        }
+                    } catch (e: Exception) { mainHandler.post { isEnabled = true; Toast.makeText(this@MainActivity, "সংরক্ষণ হয়নি: ${e.message}", Toast.LENGTH_LONG).show() } }
+                }
+            }
+        })
+    }
+
+    private fun adminSecurityPage() {
+        val token = adminToken ?: return
+        val sid = adminDeviceSessionId
+        content.addView(TextView(this).apply {
+            text = "⬡  নিরাপত্তা ও ডিভাইস সেশন"; textSize = 20f
+            setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding(0, 0, 0, dp(12))
+        })
+        content.addView(TextView(this).apply {
+            text = "নতুন ফোনে একই অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করলে আগের ফোনের অ্যাপ-সেশন স্বয়ংক্রিয়ভাবে বাতিল হবে।"
+            textSize = 13f; setTextColor(Color.LTGRAY); setPadding(0, 0, 0, dp(14))
+        })
+        content.addView(Button(this).apply {
+            text = "অন্য সব ফোনের অ্যাডমিন সেশন বাতিল করুন"; styleAdminButton(this, outlined = true)
+            setOnClickListener {
+                if (sid.isNullOrBlank()) { Toast.makeText(this@MainActivity, "সেশন আইডি পাওয়া যায়নি; আবার লগইন করুন", Toast.LENGTH_LONG).show(); return@setOnClickListener }
+                isEnabled = false
+                io.execute {
+                    try {
+                        SupabaseApi.registerAdminDeviceSession(token, sid, deviceId, Build.MODEL ?: "Android")
+                        mainHandler.post { isEnabled = true; Toast.makeText(this@MainActivity, "এই ফোন ছাড়া অন্য সব সেশন বাতিল হয়েছে", Toast.LENGTH_LONG).show() }
+                    } catch (e: Exception) { mainHandler.post { isEnabled = true; Toast.makeText(this@MainActivity, "কাজ হয়নি: ${e.message}", Toast.LENGTH_LONG).show() } }
+                }
+            }
+        })
+        content.addView(Button(this).apply {
+            text = "🚪 এই ফোন থেকে লগআউট"; styleAdminButton(this)
+            setOnClickListener {
+                adminToken = null; adminRefreshToken = null; adminDeviceSessionId = null
+                SupabaseApi.setCurrentAdminDeviceSession(null)
+                prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").remove("admin_device_session_id").apply()
+                adminView = "dashboard"; showTab("admin")
+            }
+        })
     }
 
     private fun adminManagementCard(icon: String, heading: String, detail: String, count: String, accent: Int, action: () -> Unit) {
@@ -1201,13 +1443,18 @@ class MainActivity : Activity() {
                             val session = SupabaseApi.login(em, pw)
                             val newToken = session.getString("access_token")
                             val newRefreshToken = session.optString("refresh_token")
+                            val newDeviceSessionId = UUID.randomUUID().toString()
+                            SupabaseApi.registerAdminDeviceSession(newToken, newDeviceSessionId, deviceId, Build.MODEL ?: "Android")
                             prefs.edit()
                                 .putString("supabase_admin_token", newToken)
                                 .putString("supabase_admin_refresh_token", newRefreshToken)
+                                .putString("admin_device_session_id", newDeviceSessionId)
                                 .apply()
                             mainHandler.post {
                                 adminToken = newToken
                                 adminRefreshToken = newRefreshToken
+                                adminDeviceSessionId = prefs.getString("admin_device_session_id", null)
+                                SupabaseApi.setCurrentAdminDeviceSession(adminDeviceSessionId)
                                 adminRefreshChecked = true
                                 Toast.makeText(this@MainActivity, "অ্যাডমিন লগইন সফল হয়েছে", Toast.LENGTH_SHORT).show()
                                 showTab("admin")
@@ -1228,13 +1475,19 @@ class MainActivity : Activity() {
                     val session = SupabaseApi.refreshAdminSession(savedRefreshToken)
                     val newAccess = session.getString("access_token")
                     val newRefresh = session.optString("refresh_token", savedRefreshToken)
+                    var sid = adminDeviceSessionId
+                    if (sid.isNullOrBlank()) sid = UUID.randomUUID().toString()
+                    SupabaseApi.registerAdminDeviceSession(newAccess, sid, deviceId, Build.MODEL ?: "Android")
                     prefs.edit()
                         .putString("supabase_admin_token", newAccess)
                         .putString("supabase_admin_refresh_token", newRefresh)
+                        .putString("admin_device_session_id", sid)
                         .apply()
                     mainHandler.post {
                         adminToken = newAccess
                         adminRefreshToken = newRefresh
+                        adminDeviceSessionId = sid
+                        SupabaseApi.setCurrentAdminDeviceSession(sid)
                     }
                 } catch (_: Exception) {
                     // Keep the current access token; a temporary network issue must not sign the admin out.
