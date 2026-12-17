@@ -295,7 +295,8 @@ declare
     dhaka_midnight timestamptz;
     result jsonb;
 begin
-    if not public.is_reality_mirror_admin_device_request_valid() then
+    if not public.is_reality_mirror_admin()
+       or not public.is_reality_mirror_admin_device_request_valid() then
         raise exception 'Admin access required or device session revoked';
     end if;
 
