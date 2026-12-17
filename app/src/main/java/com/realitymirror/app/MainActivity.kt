@@ -44,6 +44,8 @@ class MainActivity : Activity() {
     private var english = false
     private var dark = false
     private var currentTab = "home"
+    private var logoTapCount = 0
+    private val resetLogoTapCounter = Runnable { logoTapCount = 0 }
     private val favorites = mutableSetOf<String>()
     private val captions = mutableListOf<Caption>()
     private val io = Executors.newSingleThreadExecutor()
@@ -350,10 +352,24 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(12), dp(14), dp(12))
             setBackgroundColor(if (dark) Color.BLACK else Color.WHITE)
         }
-        top.addView(ImageView(this).apply {
+        val brandLogo = ImageView(this).apply {
             setImageResource(R.drawable.reality_mirror_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
-        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            contentDescription = "Reality Mirror main app logo"
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                logoTapCount++
+                mainHandler.removeCallbacks(resetLogoTapCounter)
+                mainHandler.postDelayed(resetLogoTapCounter, 1800L)
+                if (logoTapCount >= 7) {
+                    logoTapCount = 0
+                    mainHandler.removeCallbacks(resetLogoTapCounter)
+                    showTab("admin")
+                }
+            }
+        }
+        top.addView(brandLogo, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(TextView(this).apply {
             text = "REALITY MIRROR\n${s("বাস্তবতার আয়না", "THE MIRROR OF REALITY")}"
             setTextColor(ink()); textSize = 16f; setTypeface(null, Typeface.BOLD)
@@ -564,7 +580,6 @@ class MainActivity : Activity() {
         captions.take(3).forEach { captionCard(it) }
         section("⚙️ " + s("দ্রুত প্রবেশ", "Quick access"))
         actionCard("❤️", s("আমার পছন্দের ক্যাপশন", "My favorites")) { showTab("favorites") }
-        actionCard("🛠️", s("অ্যাডমিন প্যানেল", "Admin panel")) { showTab("admin") }
         actionCard("🌐", s("ওয়েবসাইট খুলুন", "Open website")) { openWebsite() }
         actionCard("🔄", s("অনলাইন ক্যাপশন রিফ্রেশ", "Refresh online captions")) { refreshOnlineCaptions() }
     }
@@ -721,7 +736,77 @@ class MainActivity : Activity() {
     }
 
     private fun adminPage() {
-        title("🛠️ " + s("অনলাইন অ্যাডমিন প্যানেল", "Online admin panel"))
+        content.setBackgroundColor(Color.BLACK)
+        (content.parent as? View)?.setBackgroundColor(Color.BLACK)
+        content.setPadding(dp(12), dp(14), dp(12), dp(24))
+
+        val adminHero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(3, 28, 17), Color.rgb(5, 13, 10), Color.rgb(10, 35, 22))
+            ).apply {
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1), Color.rgb(34, 211, 112))
+            }
+        }
+        val adminTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val gear = TextView(this).apply {
+            text = "⚙"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(91, 255, 160))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.rgb(5, 55, 29))
+                setStroke(dp(1), Color.rgb(40, 220, 112))
+            }
+        }
+        adminTop.addView(gear, LinearLayout.LayoutParams(dp(54), dp(54)))
+        adminTop.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "REALITY MIRROR"
+                textSize = 17f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = s("ADMIN CONTROL CENTER", "ADMIN CONTROL CENTER")
+                textSize = 10f
+                setTextColor(Color.rgb(79, 230, 139))
+            })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        adminHero.addView(adminTop)
+        adminHero.addView(TextView(this).apply {
+            text = s("স্বাগতম, Admin!", "Welcome, Admin!")
+            textSize = 23f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(18), 0, dp(4))
+        })
+        adminHero.addView(TextView(this).apply {
+            text = s("Reality Mirror-এর নিয়ন্ত্রণ এখন আপনার হাতে", "Your Reality Mirror control center")
+            textSize = 13f
+            setTextColor(Color.rgb(184, 211, 194))
+        })
+        content.addView(adminHero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+
+        val overview = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        adminMetric(overview, captions.size.toString(), s("মোট ক্যাপশন", "Captions"), "▤", Color.rgb(40, 220, 112))
+        adminMetric(overview, captions.map { it.category }.distinct().size.toString(), s("ক্যাটাগরি", "Categories"), "▦", Color.rgb(190, 105, 255))
+        adminMetric(overview, favorites.size.toString(), s("পছন্দ", "Saved"), "♥", Color.rgb(40, 190, 235))
+        content.addView(overview, LinearLayout.LayoutParams(-1, dp(112)).apply { bottomMargin = dp(16) })
+
+        content.addView(TextView(this).apply {
+            text = s("কনটেন্ট ম্যানেজমেন্ট", "CONTENT MANAGEMENT")
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.rgb(90, 232, 145))
+            setPadding(dp(3), dp(4), 0, dp(10))
+        })
         val token = adminToken
         if (token == null) {
             content.addView(TextView(this).apply {
@@ -845,6 +930,39 @@ class MainActivity : Activity() {
             prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").apply()
             showTab("admin")
         }
+    }
+
+    private fun adminMetric(parent: LinearLayout, value: String, label: String, symbol: String, accent: Int) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(10), dp(8), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(12, 22, 17))
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), accent)
+            }
+        }
+        tile.addView(TextView(this).apply {
+            text = symbol
+            textSize = 19f
+            setTextColor(accent)
+        })
+        tile.addView(TextView(this).apply {
+            text = value
+            textSize = 21f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        })
+        tile.addView(TextView(this).apply {
+            text = label
+            textSize = 10f
+            setTextColor(Color.rgb(184, 201, 190))
+            maxLines = 1
+        })
+        parent.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply {
+            setMargins(dp(3), 0, dp(3), 0)
+        })
     }
 
     private fun loadAnalytics(token: String) {
