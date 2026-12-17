@@ -37,6 +37,39 @@ import org.json.JSONObject
 
 data class Caption(val text: String, val category: String, val imageUrl: String? = null)
 
+private class AdminTrendView(context: Context, private val accent: Int) : View(context) {
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; strokeWidth = 5f; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(65, 180, 220, 195); strokeWidth = 1f }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(55, 0, 235, 105); style = Paint.Style.FILL }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val left = dp(18).toFloat(); val right = width - dp(12).toFloat()
+        val top = dp(12).toFloat(); val bottom = height - dp(18).toFloat()
+        for (i in 0..3) {
+            val y = top + (bottom - top) * i / 3f
+            canvas.drawLine(left, y, right, y, grid)
+        }
+        val values = floatArrayOf(.72f, .42f, .68f, .58f, .30f, .25f, .18f)
+        val path = android.graphics.Path()
+        values.forEachIndexed { index, v ->
+            val x = left + (right - left) * index / (values.size - 1)
+            val y = top + (bottom - top) * v
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        val area = android.graphics.Path(path)
+        area.lineTo(right, bottom); area.lineTo(left, bottom); area.close()
+        canvas.drawPath(area, fill)
+        canvas.drawPath(path, line)
+        values.forEachIndexed { index, v ->
+            val x = left + (right - left) * index / (values.size - 1)
+            val y = top + (bottom - top) * v
+            canvas.drawCircle(x, y, dp(4).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            canvas.drawCircle(x, y, dp(2).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
+        }
+    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+}
+
 class MainActivity : Activity() {
     private lateinit var prefs: SharedPreferences
     private lateinit var root: LinearLayout
@@ -62,6 +95,8 @@ class MainActivity : Activity() {
     private var connectionOverlay: FrameLayout? = null
     private var internetConnected = true
     private var showingAnalytics = false
+    private var adminView = "dashboard"
+    private var mainNav: View? = null
     private var whatsappButton: View? = null
     private var appDownloadButton: View? = null
     private var websiteView: WebView? = null
@@ -394,6 +429,7 @@ class MainActivity : Activity() {
                 setOnClickListener { showTab(item.first) }
             }, LinearLayout.LayoutParams(0, dp(58), 1f))
         }
+        mainNav = nav
         root.addView(top); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); root.addView(nav)
         val screen = FrameLayout(this).apply { setBackgroundColor(bg()) }
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
@@ -452,6 +488,8 @@ class MainActivity : Activity() {
     private fun showTab(tab: String) {
         currentTab = tab
         appDownloadButton?.visibility = if (tab == "home") View.VISIBLE else View.GONE
+        mainNav?.visibility = if (tab == "admin") View.GONE else View.VISIBLE
+        if (tab == "admin") adminView = "dashboard"
         showingAnalytics = false
         content.setBackgroundColor(bg())
         (content.parent as? View)?.setBackgroundColor(bg())
@@ -738,6 +776,152 @@ class MainActivity : Activity() {
     private fun adminPage() {
         content.setBackgroundColor(Color.BLACK)
         (content.parent as? View)?.setBackgroundColor(Color.BLACK)
+        content.setPadding(dp(10), dp(8), dp(10), dp(12))
+        if (adminToken == null) {
+            adminManagementPage()
+            return
+        }
+        if (adminView == "management") {
+            adminManagementPage()
+            addAdminBottomNav()
+            return
+        }
+        adminDashboardScreen()
+    }
+
+    private fun adminDashboardScreen() {
+        val green = Color.rgb(0, 238, 105)
+        val cyan = Color.rgb(0, 204, 235)
+        val purple = Color.rgb(190, 65, 255)
+        val goldAccent = Color.rgb(255, 185, 0)
+        val panel = Color.rgb(4, 18, 14)
+
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(3), dp(4), dp(8))
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.reality_mirror_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Reality Mirror app icon"
+        }
+        brand.addView(logo, LinearLayout.LayoutParams(dp(66), dp(66)))
+        brand.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "Reality " + "Mirror"
+                textSize = 21f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "# বাস্তবতার আয়না"
+                textSize = 13f
+                setTextColor(Color.rgb(100, 255, 170))
+            })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        brand.addView(TextView(this).apply {
+            text = "⏻"
+            textSize = 25f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setOnClickListener {
+                adminToken = null
+                adminRefreshToken = null
+                adminRefreshChecked = false
+                prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").apply()
+                showTab("admin")
+            }
+        }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        content.addView(brand)
+
+        val hero = adminGlassPanel(green, panel).apply {
+            setPadding(dp(16), dp(15), dp(16), dp(15))
+        }
+        hero.addView(TextView(this).apply {
+            text = "স্বাগতম, Admin!"
+            textSize = 24f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        })
+        hero.addView(TextView(this).apply {
+            text = "Reality Mirror-এর প্রশাসনিক প্যানেলে"
+            textSize = 13f
+            setTextColor(Color.rgb(220, 239, 228))
+            setPadding(0, dp(3), 0, dp(10))
+        })
+        hero.addView(TextView(this).apply {
+            text = "✓  আপনার অ্যাক্সেস অনুমোদিত"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(green)
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            background = adminRound(Color.rgb(3, 48, 24), green, 22)
+        })
+        content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        adminColorMetric(stats, "▤", captions.size.toString(), "মোট ক্যাপশন", green)
+        adminColorMetric(stats, "▦", captions.map { it.category }.distinct().size.toString(), "মোট ক্যাটাগরি", purple)
+        content.addView(stats, LinearLayout.LayoutParams(-1, dp(102)).apply { bottomMargin = dp(8) })
+        val stats2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        adminColorMetric(stats2, "♥", favorites.size.toString(), "মোট পছন্দ", cyan)
+        adminColorMetric(stats2, "◉", "—", "ভিজিটর পরিসংখ্যান", goldAccent)
+        content.addView(stats2, LinearLayout.LayoutParams(-1, dp(102)).apply { bottomMargin = dp(10) })
+
+        val chartPanel = adminGlassPanel(green, Color.rgb(5, 17, 14))
+        chartPanel.addView(TextView(this).apply {
+            text = "▮  সাম্প্রতিক কার্যক্রম"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(0, 0, 0, dp(8))
+        })
+        chartPanel.addView(AdminTrendView(this, green), LinearLayout.LayoutParams(-1, dp(116)))
+        content.addView(chartPanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        val quick = adminGlassPanel(green, Color.rgb(5, 17, 14))
+        val quickHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        quickHeader.addView(TextView(this).apply {
+            text = "⚡  দ্রুত কাজসমূহ"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        quickHeader.addView(TextView(this).apply {
+            text = "সব দেখুন  →"
+            textSize = 12f
+            setTextColor(green)
+            setOnClickListener { adminView = "management"; showTab("admin") }
+        })
+        quick.addView(quickHeader)
+        val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        adminQuickAction(quickRow, "＋", "নতুন\nক্যাপশন", green) { adminView = "management"; showTab("admin") }
+        adminQuickAction(quickRow, "▣", "ছবি\nআপলোড", purple) { adminView = "management"; showTab("admin") }
+        adminQuickAction(quickRow, "♢", "নোটিশ\nযোগ", cyan) { Toast.makeText(this, "নোটিশ ম্যানেজমেন্ট এখনো সংযুক্ত হয়নি", Toast.LENGTH_SHORT).show() }
+        adminQuickAction(quickRow, "▦", "নতুন\nক্যাটাগরি", goldAccent) { adminView = "management"; showTab("admin") }
+        quick.addView(quickRow, LinearLayout.LayoutParams(-1, dp(92)).apply { topMargin = dp(10) })
+        content.addView(quick, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        val navPanel = adminGlassPanel(green, Color.rgb(3, 14, 11))
+        val navRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        adminBottomItem(navRow, "⌂", "ড্যাশবোর্ড", true) { adminView = "dashboard"; showTab("admin") }
+        adminBottomItem(navRow, "▤", "ম্যানেজমেন্ট", false) { adminView = "management"; showTab("admin") }
+        adminBottomItem(navRow, "⚙", "সেটিংস", false) { showTab("settings") }
+        adminBottomItem(navRow, "⬡", "সিকিউরিটি", false) {
+            Toast.makeText(this, "সেশন সুরক্ষা ও লগআউট সেটিংস", Toast.LENGTH_SHORT).show()
+            adminView = "management"; showTab("admin")
+        }
+        navPanel.addView(navRow)
+        content.addView(navPanel)
+    }
+
+    private fun adminManagementPage() {
+        content.setBackgroundColor(Color.BLACK)
+
+        (content.parent as? View)?.setBackgroundColor(Color.BLACK)
         content.setPadding(dp(12), dp(10), dp(12), dp(18))
 
         val adminHero = LinearLayout(this).apply {
@@ -936,6 +1120,76 @@ class MainActivity : Activity() {
             prefs.edit().remove("supabase_admin_token").remove("supabase_admin_refresh_token").apply()
             showTab("admin")
         }
+    }
+
+    private fun adminGlassPanel(stroke: Int, fill: Int): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(5, 37, 24), fill, Color.rgb(3, 15, 12))
+            ).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), stroke) }
+        }
+
+    private fun adminRound(fill: Int, stroke: Int, radius: Int) =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(fill); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), stroke)
+        }
+
+    private fun adminColorMetric(parent: LinearLayout, icon: String, value: String, label: String, accent: Int) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(8), dp(7))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(8, 36, 23), Color.rgb(8, 16, 18))
+            ).apply { cornerRadius = dp(17).toFloat(); setStroke(dp(1), accent) }
+        }
+        tile.addView(TextView(this).apply { text = icon; textSize = 21f; setTextColor(accent) })
+        tile.addView(TextView(this).apply { text = value; textSize = 22f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+        tile.addView(TextView(this).apply { text = label; textSize = 10f; setTextColor(Color.LTGRAY) })
+        parent.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply {
+            if (parent.childCount > 0) leftMargin = dp(6)
+        })
+    }
+
+    private fun adminQuickAction(parent: LinearLayout, icon: String, label: String, accent: Int, action: () -> Unit) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(3), dp(7), dp(3), dp(7))
+            background = adminRound(Color.rgb(5, 35, 21), accent, 14)
+            setOnClickListener { action() }
+        }
+        item.addView(TextView(this).apply { text = icon; textSize = 25f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER })
+        item.addView(TextView(this).apply { text = label; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER })
+        parent.addView(item, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+    }
+
+    private fun adminBottomItem(parent: LinearLayout, icon: String, label: String, selected: Boolean, action: () -> Unit) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            background = if (selected) adminRound(Color.rgb(3, 55, 27), Color.rgb(0, 240, 100), 14)
+                else android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            setOnClickListener { action() }
+        }
+        item.addView(TextView(this).apply { text = icon; textSize = 23f; setTextColor(if (selected) Color.rgb(0, 255, 110) else Color.WHITE); gravity = Gravity.CENTER })
+        item.addView(TextView(this).apply { text = label; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER })
+        parent.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f))
+    }
+
+    private fun addAdminBottomNav() {
+        val nav = adminGlassPanel(Color.rgb(0, 220, 95), Color.rgb(2, 15, 10))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        adminBottomItem(row, "⌂", "ড্যাশবোর্ড", false) { adminView = "dashboard"; showTab("admin") }
+        adminBottomItem(row, "▤", "ম্যানেজমেন্ট", true) { adminView = "management"; showTab("admin") }
+        adminBottomItem(row, "⚙", "সেটিংস", false) { showTab("settings") }
+        adminBottomItem(row, "⬡", "সিকিউরিটি", false) { adminView = "management"; showTab("admin") }
+        nav.addView(row)
+        content.addView(nav, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
 
     private fun adminMetric(parent: LinearLayout, value: String, label: String, symbol: String, accent: Int) {
