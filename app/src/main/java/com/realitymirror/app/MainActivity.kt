@@ -70,6 +70,7 @@ private class AdminTrendView(context: Context, private val accent: Int) : View(c
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
 
+// Final reference-inspired admin dashboard and management navigation.
 class MainActivity : Activity() {
     private lateinit var prefs: SharedPreferences
     private lateinit var root: LinearLayout
